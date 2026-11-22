@@ -1,0 +1,45 @@
+
+# Secrets and local environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies and builds
+node_modules/
+dist/
+coverage/
+.vite/
+
+# IDE and operating system
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime files
+*.log
+*.sqlite
+*.sqlite3
+
+# Local backups
+*.bak
+*.backup
+*.zip
+
+# Raw and processed datasets
+data/
+# Manual historical UI backups
+frontend/src/App.step-5.2.2-backup.tsx
