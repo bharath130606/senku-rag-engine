@@ -11,18 +11,25 @@ A successful rerun replaces chunks only for the LinkedIn source jobs.
 """
 
 import re
+import sys
+from pathlib import Path
 import time
 from collections import Counter
 
 import psycopg
 from sentence_transformers import SentenceTransformer
 
+# Support direct execution from the scripts directory.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.database_config import get_database_url
+
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 MAX_WORDS = 180
 OVERLAP_WORDS = 25
 HARD_SPLIT_WORDS = 150
 EMBED_BATCH_SIZE = 64
-DB_DSN = "host=localhost port=5432 dbname=senku user=senku password=senku_dev"
 
 SOURCE_QUERY = """
 SELECT jp.job_link, jp.family, jp.job_level, js.job_summary
@@ -142,6 +149,7 @@ def chunk_job(job_link, family, job_level, clean_text):
 
 
 def main():
+    database_url = get_database_url()
     print("SENKU Block 4.2 — evidence chunking and embeddings")
     print(f"Model: {MODEL_NAME}")
     print(
@@ -157,7 +165,7 @@ def main():
     started = time.perf_counter()
     print("2. Fetching LinkedIn source summaries...")
 
-    with psycopg.connect(DB_DSN) as conn:
+    with psycopg.connect(database_url) as conn:
         with conn.cursor() as cur:
             cur.execute(SOURCE_QUERY)
             source_rows = cur.fetchall()

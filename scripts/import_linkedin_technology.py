@@ -1,10 +1,15 @@
 
 from pathlib import Path
-import os
 import sys
 
 import psycopg2
 from psycopg2 import sql
+
+# Support direct execution from the scripts directory.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.database_config import get_database_url
 
 # --------------------------------------------------
 # CONFIGURATION
@@ -21,11 +26,6 @@ FILES = {
 }
 
 SCHEMA = "linkedin_2024"
-
-DATABASE_URL = os.getenv(
-    "SENKU_DATABASE_URL",
-    "postgresql://senku:senku_dev@localhost:5432/senku",
-)
 
 # --------------------------------------------------
 # TABLE DEFINITIONS
@@ -87,20 +87,6 @@ TABLE_COLUMNS = {
 }
 
 # --------------------------------------------------
-# VALIDATE INPUT FILES
-# --------------------------------------------------
-
-print("\n=== SENKU LINKEDIN IMPORT ===")
-
-for table, path in FILES.items():
-    if not path.exists():
-        raise FileNotFoundError(
-            f"Missing input file for {table}: {path}"
-        )
-
-    print(f"Found {table}: {path}")
-
-# --------------------------------------------------
 # IMPORT FUNCTION
 # --------------------------------------------------
 
@@ -149,182 +135,198 @@ EXPECTED = {
     "job_summaries": 30088,
 }
 
-conn = None
 
-try:
-    conn = psycopg2.connect(DATABASE_URL)
-    conn.autocommit = False
+def main():
+    print("\n=== SENKU LINKEDIN IMPORT ===")
 
-    with conn.cursor() as cursor:
-
-        # 1. Create isolated schema.
-        cursor.execute(
-            sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(
-                sql.Identifier(SCHEMA)
-            )
-        )
-
-        # 2. Create tables and indexes.
-        cursor.execute(CREATE_TABLES)
-
-        # 3. Clear only these three destination tables.
-        # All three are in the new isolated schema.
-        cursor.execute("""
-            TRUNCATE TABLE
-                linkedin_2024.job_skills,
-                linkedin_2024.job_summaries,
-                linkedin_2024.job_postings;
-        """)
-
-        # 4. Import postings first because the other tables
-        # reference job_postings.job_link.
-        results = {}
-
-        for table in [
-            "job_postings",
-            "job_skills",
-            "job_summaries",
-        ]:
-            results[table] = import_csv(
-                cursor,
-                table,
-                FILES[table],
+    for table, path in FILES.items():
+        if not path.exists():
+            raise FileNotFoundError(
+                f"Missing input file for {table}: {path}"
             )
 
-        # 5. Validate expected counts.
-        print("\n=== ROW COUNT VALIDATION ===")
+        print(f"Found {table}: {path}")
 
-        for table, expected in EXPECTED.items():
-            actual = results[table]
+    conn = None
 
-            status = "PASS" if actual == expected else "FAIL"
+    try:
+        conn = psycopg2.connect(get_database_url("SENKU_DATABASE_URL"))
+        conn.autocommit = False
 
-            print(
-                f"{table}: expected={expected:,}, "
-                f"actual={actual:,} [{status}]"
+        with conn.cursor() as cursor:
+
+            # 1. Create isolated schema.
+            cursor.execute(
+                sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(
+                    sql.Identifier(SCHEMA)
+                )
             )
 
-            if actual != expected:
-                raise ValueError(
-                    f"Row count mismatch in {table}"
+            # 2. Create tables and indexes.
+            cursor.execute(CREATE_TABLES)
+
+            # 3. Clear only these three destination tables.
+            # All three are in the new isolated schema.
+            cursor.execute("""
+                TRUNCATE TABLE
+                    linkedin_2024.job_skills,
+                    linkedin_2024.job_summaries,
+                    linkedin_2024.job_postings;
+            """)
+
+            # 4. Import postings first because the other tables
+            # reference job_postings.job_link.
+            results = {}
+
+            for table in [
+                "job_postings",
+                "job_skills",
+                "job_summaries",
+            ]:
+                results[table] = import_csv(
+                    cursor,
+                    table,
+                    FILES[table],
                 )
 
-        # 6. Validate relationships.
-        cursor.execute("""
-            SELECT COUNT(*)
-            FROM linkedin_2024.job_postings p
-            INNER JOIN linkedin_2024.job_skills s
-                ON p.job_link = s.job_link
-            INNER JOIN linkedin_2024.job_summaries d
-                ON p.job_link = d.job_link;
-        """)
+            # 5. Validate expected counts.
+            print("\n=== ROW COUNT VALIDATION ===")
 
-        both = cursor.fetchone()[0]
+            for table, expected in EXPECTED.items():
+                actual = results[table]
 
-        cursor.execute("""
-            SELECT COUNT(*)
-            FROM linkedin_2024.job_postings p
-            LEFT JOIN linkedin_2024.job_skills s
-                ON p.job_link = s.job_link
-            LEFT JOIN linkedin_2024.job_summaries d
-                ON p.job_link = d.job_link
-            WHERE s.job_link IS NULL
-              AND d.job_link IS NULL;
-        """)
+                status = "PASS" if actual == expected else "FAIL"
 
-        neither = cursor.fetchone()[0]
+                print(
+                    f"{table}: expected={expected:,}, "
+                    f"actual={actual:,} [{status}]"
+                )
 
-        cursor.execute("""
-            SELECT COUNT(*)
-            FROM linkedin_2024.job_postings p
-            LEFT JOIN linkedin_2024.job_skills s
-                ON p.job_link = s.job_link
-            LEFT JOIN linkedin_2024.job_summaries d
-                ON p.job_link = d.job_link
-            WHERE s.job_link IS NULL
-              AND d.job_link IS NOT NULL;
-        """)
+                if actual != expected:
+                    raise ValueError(
+                        f"Row count mismatch in {table}"
+                    )
 
-        summaries_only = cursor.fetchone()[0]
+            # 6. Validate relationships.
+            cursor.execute("""
+                SELECT COUNT(*)
+                FROM linkedin_2024.job_postings p
+                INNER JOIN linkedin_2024.job_skills s
+                    ON p.job_link = s.job_link
+                INNER JOIN linkedin_2024.job_summaries d
+                    ON p.job_link = d.job_link;
+            """)
 
-        cursor.execute("""
-            SELECT COUNT(*)
-            FROM linkedin_2024.job_postings p
-            LEFT JOIN linkedin_2024.job_skills s
-                ON p.job_link = s.job_link
-            LEFT JOIN linkedin_2024.job_summaries d
-                ON p.job_link = d.job_link
-            WHERE s.job_link IS NOT NULL
-              AND d.job_link IS NULL;
-        """)
+            both = cursor.fetchone()[0]
 
-        skills_only = cursor.fetchone()[0]
+            cursor.execute("""
+                SELECT COUNT(*)
+                FROM linkedin_2024.job_postings p
+                LEFT JOIN linkedin_2024.job_skills s
+                    ON p.job_link = s.job_link
+                LEFT JOIN linkedin_2024.job_summaries d
+                    ON p.job_link = d.job_link
+                WHERE s.job_link IS NULL
+                  AND d.job_link IS NULL;
+            """)
 
-        print("\n=== JOIN VALIDATION ===")
-        print(f"Both skills and summaries: {both:,}")
-        print(f"Skills only: {skills_only:,}")
-        print(f"Summaries only: {summaries_only:,}")
-        print(f"Neither: {neither:,}")
+            neither = cursor.fetchone()[0]
 
-        if (
-            both != 30068
-            or skills_only != 0
-            or summaries_only != 20
-            or neither != 1160
-        ):
-            raise ValueError("Join coverage does not match expected results")
+            cursor.execute("""
+                SELECT COUNT(*)
+                FROM linkedin_2024.job_postings p
+                LEFT JOIN linkedin_2024.job_skills s
+                    ON p.job_link = s.job_link
+                LEFT JOIN linkedin_2024.job_summaries d
+                    ON p.job_link = d.job_link
+                WHERE s.job_link IS NULL
+                  AND d.job_link IS NOT NULL;
+            """)
 
-        # 7. Verify family and level totals.
-        print("\n=== FAMILY COUNTS ===")
-        cursor.execute("""
-            SELECT family, COUNT(*)
-            FROM linkedin_2024.job_postings
-            GROUP BY family
-            ORDER BY family;
-        """)
+            summaries_only = cursor.fetchone()[0]
 
-        for family, count in cursor.fetchall():
-            print(f"{family}: {count:,}")
+            cursor.execute("""
+                SELECT COUNT(*)
+                FROM linkedin_2024.job_postings p
+                LEFT JOIN linkedin_2024.job_skills s
+                    ON p.job_link = s.job_link
+                LEFT JOIN linkedin_2024.job_summaries d
+                    ON p.job_link = d.job_link
+                WHERE s.job_link IS NOT NULL
+                  AND d.job_link IS NULL;
+            """)
 
-        print("\n=== JOB LEVEL COUNTS ===")
-        cursor.execute("""
-            SELECT job_level, COUNT(*)
-            FROM linkedin_2024.job_postings
-            GROUP BY job_level
-            ORDER BY job_level;
-        """)
+            skills_only = cursor.fetchone()[0]
 
-        for level, count in cursor.fetchall():
-            print(f"{level}: {count:,}")
+            print("\n=== JOIN VALIDATION ===")
+            print(f"Both skills and summaries: {both:,}")
+            print(f"Skills only: {skills_only:,}")
+            print(f"Summaries only: {summaries_only:,}")
+            print(f"Neither: {neither:,}")
 
-        # 8. Verify table names.
-        cursor.execute("""
-            SELECT table_name
-            FROM information_schema.tables
-            WHERE table_schema = 'linkedin_2024'
-            ORDER BY table_name;
-        """)
+            if (
+                both != 30068
+                or skills_only != 0
+                or summaries_only != 20
+                or neither != 1160
+            ):
+                raise ValueError("Join coverage does not match expected results")
 
-        print("\n=== CREATED TABLES ===")
-        for (table_name,) in cursor.fetchall():
-            print(table_name)
+            # 7. Verify family and level totals.
+            print("\n=== FAMILY COUNTS ===")
+            cursor.execute("""
+                SELECT family, COUNT(*)
+                FROM linkedin_2024.job_postings
+                GROUP BY family
+                ORDER BY family;
+            """)
 
-    # Commit only after all validations succeed.
-    conn.commit()
+            for family, count in cursor.fetchall():
+                print(f"{family}: {count:,}")
 
-    print("\n" + "=" * 55)
-    print("SUCCESS: SENKU LINKEDIN DATA IMPORT COMPLETED")
-    print("=" * 55)
+            print("\n=== JOB LEVEL COUNTS ===")
+            cursor.execute("""
+                SELECT job_level, COUNT(*)
+                FROM linkedin_2024.job_postings
+                GROUP BY job_level
+                ORDER BY job_level;
+            """)
 
-except Exception as error:
-    if conn is not None:
-        conn.rollback()
+            for level, count in cursor.fetchall():
+                print(f"{level}: {count:,}")
 
-    print("\nIMPORT FAILED.")
-    print("Transaction rolled back.")
-    print("Error:", error)
-    sys.exit(1)
+            # 8. Verify table names.
+            cursor.execute("""
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'linkedin_2024'
+                ORDER BY table_name;
+            """)
 
-finally:
-    if conn is not None:
-        conn.close()
+            print("\n=== CREATED TABLES ===")
+            for (table_name,) in cursor.fetchall():
+                print(table_name)
+
+        # Commit only after all validations succeed.
+        conn.commit()
+
+        print("\n" + "=" * 55)
+        print("SUCCESS: SENKU LINKEDIN DATA IMPORT COMPLETED")
+        print("=" * 55)
+
+    except Exception as error:
+        if conn is not None:
+            conn.rollback()
+
+        print("\nIMPORT FAILED.")
+        print("Transaction rolled back.")
+        print("Error:", error)
+        sys.exit(1)
+
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+if __name__ == "__main__":
+    main()
