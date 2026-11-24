@@ -1,7 +1,9 @@
 import json
 import os
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+from threading import Barrier
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -44,6 +46,16 @@ MARKET_DEMAND = {
     ],
 }
 EVIDENCE = [{"evidence_id": "E1", "job_link": "https://example.com/job/1"}]
+
+DETERMINISTIC_STAGES = [
+    "catalog_skill_matching", "sql_market_demand", "skill_gap_analysis", "roadmap_generation",
+]
+RETRIEVAL_STAGES = [
+    "embedding_model_initialization", "query_embedding_generation", "pgvector_evidence_retrieval",
+]
+EXPLANATION_STAGES = RETRIEVAL_STAGES + [
+    "gemini_generation", "groq_generation", "schema_evidence_validation",
+]
 
 
 def valid_explanation():
@@ -89,13 +101,35 @@ class AnalysisExplanationTests(unittest.TestCase):
         )
         stack.enter_context(patch.object(grounded_explainer, "load_dotenv"))
         stack.enter_context(patch.object(grounded_explainer, "Groq"))
-        stack.enter_context(patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": "test"}))
+        stack.enter_context(patch.dict(os.environ, {
+            "DATABASE_URL": "dbname=unit_test", "GEMINI_API_KEY": "", "GROQ_API_KEY": "test",
+        }))
         self.generate = stack.enter_context(patch.object(grounded_explainer, "_generate_with_groq"))
 
     def analyze(self):
         response = self.client.post("/api/v1/analyze", json=REQUEST)
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
+
+    def timing_records(self, captured):
+        records = []
+        for record in captured.records:
+            if record.name != "senku.timing":
+                continue
+            message = record.getMessage()
+            name, *fields = message.split()
+            self.assertEqual(name, "analysis_timing")
+            entry = dict(field.split("=", 1) for field in fields)
+            self.assertEqual(
+                set(entry), {"request_id", "stage", "status", "duration_ms", "attempt"}
+            )
+            self.assertRegex(entry["request_id"], r"^[a-f0-9]{32}$")
+            self.assertGreaterEqual(float(entry["duration_ms"]), 0)
+            if entry["status"] == "skipped":
+                self.assertEqual(float(entry["duration_ms"]), 0)
+                self.assertEqual(entry["attempt"], "-")
+            records.append(entry)
+        return records
 
     def assert_generated(self, result, model):
         self.assertEqual(result["status"], "success")
@@ -166,7 +200,8 @@ class AnalysisExplanationTests(unittest.TestCase):
     def test_no_roadmap_returns_not_required_without_retrieval(self):
         self.demand.return_value = {**MARKET_DEMAND, "skills": MARKET_DEMAND["skills"][:1]}
 
-        result = self.analyze()
+        with self.assertLogs("senku.timing", level="INFO") as captured:
+            result = self.analyze()
 
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["explanation_status"], "not_required")
@@ -174,3 +209,147 @@ class AnalysisExplanationTests(unittest.TestCase):
         self.assertEqual(result["roadmap"]["items"], [])
         self.retrieve.assert_not_called()
         self.generate.assert_not_called()
+
+        records = self.timing_records(captured)
+        self.assertEqual(
+            {entry["stage"] for entry in records if entry["status"] == "skipped"},
+            set(EXPLANATION_STAGES),
+        )
+        self.assertEqual(records[-1]["stage"], "total_analysis")
+        self.assertEqual(records[-1]["status"], "completed")
+
+    def test_measures_retrieval_and_separate_generation_and_validation_attempts(self):
+        malformed = valid_explanation()
+        malformed["employer_expectations"][0]["evidence_ids"] = ["E99"]
+        self.generate.return_value = json.dumps(valid_explanation())
+        self.retrieve.side_effect = grounded_explainer.retrieve_unique_job_evidence
+
+        with (
+            patch.object(grounded_explainer, "SentenceTransformer") as transformer,
+            patch.object(grounded_explainer, "Vector"),
+            patch.object(grounded_explainer.psycopg, "connect") as connect,
+            patch.object(grounded_explainer, "register_vector"),
+            patch.object(grounded_explainer.genai, "Client"),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "test"}),
+            patch.object(grounded_explainer, "_generate_with_gemini") as gemini,
+            self.assertLogs("senku.timing", level="INFO") as captured,
+        ):
+            transformer.return_value.get_embedding_dimension.return_value = 384
+            connection = connect.return_value.__enter__.return_value
+            cursor = connection.cursor.return_value.__enter__.return_value
+            cursor.fetchall.return_value = [
+                (EVIDENCE[0]["job_link"], "AI_ML", "Associate", 0, "test evidence", 0.7),
+            ]
+            gemini.side_effect = [json.dumps(malformed), TimeoutError("private provider detail")]
+            self.assert_generated(self.analyze(), grounded_explainer.GROQ_MODELS[0])
+
+        self.assertEqual(gemini.call_count, 2)
+        self.generate.assert_called_once()
+        self.assertEqual(gemini.call_args.args[-1], self.generate.call_args.args[-1])
+        records = self.timing_records(captured)
+        self.assertEqual(len({entry["request_id"] for entry in records}), 1)
+        self.assertEqual(
+            [(entry["stage"], entry["status"], entry["attempt"]) for entry in records],
+            [(stage, "completed", "-") for stage in DETERMINISTIC_STAGES + RETRIEVAL_STAGES]
+            + [
+                ("gemini_generation", "completed", "1"),
+                ("schema_evidence_validation", "failed", "1"),
+                ("gemini_generation", "failed", "2"),
+                ("groq_generation", "completed", "3"),
+                ("schema_evidence_validation", "completed", "3"),
+                ("total_analysis", "completed", "-"),
+            ],
+        )
+        self.assertGreaterEqual(
+            float(records[-1]["duration_ms"]),
+            max(float(entry["duration_ms"]) for entry in records[:-1]),
+        )
+
+    def test_groq_is_skipped_when_gemini_succeeds(self):
+        with (
+            patch.object(grounded_explainer.genai, "Client"),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "test"}),
+            patch.object(
+                grounded_explainer, "_generate_with_gemini",
+                return_value=json.dumps(valid_explanation()),
+            ),
+            self.assertLogs("senku.timing", level="INFO") as captured,
+        ):
+            result = self.analyze()
+
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["explanation_status"], "generated")
+        self.assertEqual(
+            result["grounded_explanation"]["provider"],
+            f"Google Gemini: {grounded_explainer.GEMINI_MODELS[0]}",
+        )
+        self.generate.assert_not_called()
+        outcomes = {entry["stage"]: entry["status"] for entry in self.timing_records(captured)}
+        self.assertEqual(outcomes["gemini_generation"], "completed")
+        self.assertEqual(outcomes["groq_generation"], "skipped")
+
+    def test_failed_model_initialization_preserves_partial_response_without_logging_details(self):
+        private_detail = "private connection or model detail"
+        self.retrieve.side_effect = grounded_explainer.retrieve_unique_job_evidence
+        with (
+            patch.object(
+                grounded_explainer, "SentenceTransformer", side_effect=RuntimeError(private_detail)
+            ),
+            self.assertLogs("senku", level="INFO") as captured,
+        ):
+            result = self.analyze()
+
+        self.assertEqual(result["status"], "partial_success")
+        self.assertEqual(result["explanation_status"], "unavailable")
+        self.assertIsNone(result["grounded_explanation"])
+        self.assertEqual(result["market_demand"], MARKET_DEMAND)
+        self.generate.assert_not_called()
+        self.assertNotIn(private_detail, "\n".join(captured.output))
+        outcomes = {entry["stage"]: entry["status"] for entry in self.timing_records(captured)}
+        self.assertEqual(outcomes["embedding_model_initialization"], "failed")
+        self.assertEqual(outcomes["total_analysis"], "completed")
+        for stage in EXPLANATION_STAGES[1:]:
+            self.assertEqual(outcomes[stage], "skipped")
+
+    def test_overlapping_requests_have_independent_timing_and_preserve_http_errors(self):
+        self.demand.return_value = {**MARKET_DEMAND, "skills": MARKET_DEMAND["skills"][:1]}
+        overlap = Barrier(2, timeout=10)
+
+        def match(skills):
+            overlap.wait()
+            if skills == [" "]:
+                raise ValueError("At least one valid student skill is required.")
+            return MATCHES
+
+        def post(skills):
+            with TestClient(self.client.app) as client:
+                return client.post("/api/v1/analyze", json={**REQUEST, "current_skills": skills})
+
+        with (
+            patch("app.main.match_student_skills", side_effect=match),
+            self.assertLogs("senku.timing", level="INFO") as captured,
+            ThreadPoolExecutor(max_workers=2) as workers,
+        ):
+            success = workers.submit(post, REQUEST["current_skills"])
+            failure = workers.submit(post, [" "])
+            response = success.result()
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["explanation_status"], "not_required")
+            error = failure.result()
+            self.assertEqual(error.status_code, 400)
+            self.assertEqual(error.json(), {"detail": "At least one valid student skill is required."})
+
+        by_request = {}
+        for entry in self.timing_records(captured):
+            stages = by_request.setdefault(entry["request_id"], {})
+            self.assertNotIn(entry["stage"], stages)
+            stages[entry["stage"]] = entry["status"]
+        self.assertCountEqual(
+            by_request.values(),
+            [
+                {**dict.fromkeys(DETERMINISTIC_STAGES, "completed"),
+                 **dict.fromkeys(EXPLANATION_STAGES, "skipped"), "total_analysis": "completed"},
+                {**dict.fromkeys(DETERMINISTIC_STAGES[1:] + EXPLANATION_STAGES, "skipped"),
+                 "catalog_skill_matching": "failed", "total_analysis": "failed"},
+            ],
+        )

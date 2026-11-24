@@ -42,6 +42,7 @@ from sentence_transformers import SentenceTransformer
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app.analysis_timing import time_stage
 from app.database_config import get_database_url
 from app.schemas.analysis import GroundedExplanationContentResponse
 
@@ -90,12 +91,14 @@ def retrieve_unique_job_evidence(
 
     database_url = get_database_url()
 
-    model = SentenceTransformer(EMBEDDING_MODEL, local_files_only=True)
-    if model.get_embedding_dimension() != 384:
-        raise RuntimeError("Expected 384-dimensional query embeddings.")
-    query_vector = Vector(model.encode(
-        query.strip(), normalize_embeddings=True, convert_to_numpy=True
-    ).tolist())
+    with time_stage("embedding_model_initialization"):
+        model = SentenceTransformer(EMBEDDING_MODEL, local_files_only=True)
+        if model.get_embedding_dimension() != 384:
+            raise RuntimeError("Expected 384-dimensional query embeddings.")
+    with time_stage("query_embedding_generation"):
+        query_vector = Vector(model.encode(
+            query.strip(), normalize_embeddings=True, convert_to_numpy=True
+        ).tolist())
 
     sql = """
         SELECT job_link, family, job_level, chunk_index, chunk_text,
@@ -114,24 +117,25 @@ def retrieve_unique_job_evidence(
         ORDER BY distance ASC
         LIMIT %s;
     """
-    with psycopg.connect(database_url) as conn:
-        register_vector(conn)
-        with conn.cursor() as cur:
-            cur.execute("SET hnsw.ef_search = 100;")
-            cur.execute(sql, (query_vector, family, level, query_vector, top_k))
-            rows = cur.fetchall()
+    with time_stage("pgvector_evidence_retrieval"):
+        with psycopg.connect(database_url) as conn:
+            register_vector(conn)
+            with conn.cursor() as cur:
+                cur.execute("SET hnsw.ef_search = 100;")
+                cur.execute(sql, (query_vector, family, level, query_vector, top_k))
+                rows = cur.fetchall()
 
-    evidence, seen = [], set()
-    for i, row in enumerate(rows, 1):
-        link, fam, lev, chunk_index, chunk_text, similarity = row
-        if link in seen:
-            raise RuntimeError(f"Duplicate job_link returned: {link}")
-        seen.add(link)
-        evidence.append({
-            "evidence_id": f"E{i}", "job_link": link, "family": fam,
-            "job_level": lev, "chunk_index": chunk_index,
-            "similarity": round(float(similarity), 4), "chunk_text": chunk_text,
-        })
+        evidence, seen = [], set()
+        for i, row in enumerate(rows, 1):
+            link, fam, lev, chunk_index, chunk_text, similarity = row
+            if link in seen:
+                raise RuntimeError(f"Duplicate job_link returned: {link}")
+            seen.add(link)
+            evidence.append({
+                "evidence_id": f"E{i}", "job_link": link, "family": fam,
+                "job_level": lev, "chunk_index": chunk_index,
+                "similarity": round(float(similarity), 4), "chunk_text": chunk_text,
+            })
     return evidence
 
 
@@ -308,13 +312,13 @@ def generate_explanation(payload: dict) -> tuple[dict, str]:
     if not groq_client:
         print("Skipping Groq: GROQ_API_KEY is not configured.")
 
-    # Fixed sequence intentionally keeps provider order deterministic.
+    # Attempt numbers use this fixed fallback order, including skipped slots.
     attempts = (
         [("Google Gemini", m) for m in GEMINI_MODELS]
         + [("Groq", m) for m in GROQ_MODELS]
     )
 
-    for provider, model_name in attempts:
+    for attempt, (provider, model_name) in enumerate(attempts, start=1):
         if provider == "Google Gemini":
             if skip_gemini or gemini_client is None:
                 continue
@@ -327,16 +331,19 @@ def generate_explanation(payload: dict) -> tuple[dict, str]:
         print(f"Trying {provider} model: {model_name}")
         try:
             if provider == "Google Gemini":
-                content = _generate_with_gemini(
-                    client, model_name, system_prompt, user_content
-                )
+                with time_stage("gemini_generation", attempt=attempt):
+                    content = _generate_with_gemini(
+                        client, model_name, system_prompt, user_content
+                    )
             else:
-                content = _generate_with_groq(
-                    client, model_name, system_prompt, user_content
-                )
+                with time_stage("groq_generation", attempt=attempt):
+                    content = _generate_with_groq(
+                        client, model_name, system_prompt, user_content
+                    )
 
-            result = json.loads(content)
-            validate_explanation(result, payload)
+            with time_stage("schema_evidence_validation", attempt=attempt):
+                result = json.loads(content)
+                validate_explanation(result, payload)
             return result, f"{provider}: {model_name}"
 
         except (json.JSONDecodeError, ValueError) as exc:
