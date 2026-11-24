@@ -1,55 +1,104 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
-
 :root {
-  font-family: "DM Sans", sans-serif;
-  color: #e9eef2;
-  background: #0b1015;
+  font-family: "DM Sans", "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+  --canvas: #101620;
+  --panel: #19232f;
+  --inset: #131c27;
+  --line: #33404e;
+  --soft-line: #2d3947;
+  --ink: #f1f5f8;
+  --muted: #aab8c8;
+  --teal: #76e1c7;
+  --amber: #f1bd73;
+  color: var(--ink);
+  background: var(--canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  font-optical-sizing: auto;
-  font-weight: 400;
 }
-
 * {
   box-sizing: border-box;
 }
-
-html {
-  min-width: 320px;
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+  line-height: 1.5;
 }
-
 button,
 input,
 select {
   font: inherit;
 }
-
 button,
-a,
 select {
-  -webkit-tap-highlight-color: transparent;
-}
-
-button {
   cursor: pointer;
 }
-
+button:disabled,
+fieldset:disabled button,
+fieldset:disabled select {
+  cursor: wait;
+}
 a {
   color: inherit;
   text-decoration: none;
 }
-
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+}
+h2 {
+  font-size: 1.13rem;
+  font-weight: 640;
+  letter-spacing: -0.028em;
+}
+h3,
+h4 {
+  font-size: 1rem;
+}
+p {
+  color: var(--muted);
+}
+ul,
+ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+section {
+  scroll-margin-top: 18px;
+}
+.icon {
+  flex: none;
+}
+.sr-only,
+.skip-link:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip-link:focus {
+  position: absolute;
+  z-index: 2;
+  padding: 10px;
+  background: var(--inset);
+}
 ::selection {
-  color: #071312;
-  background: #5ee0c0;
+  background: var(--teal);
+  color: #09231c;
 }
