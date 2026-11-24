@@ -35,6 +35,7 @@ from groq import (
 )
 from pgvector import Vector
 from pgvector.psycopg import register_vector
+from pydantic import ValidationError
 from sentence_transformers import SentenceTransformer
 
 # Support direct execution from the scripts directory.
@@ -42,6 +43,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.database_config import get_database_url
+from app.schemas.analysis import GroundedExplanationContentResponse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROMPT_PATH = PROJECT_ROOT / "prompts" / "grounded_explanation.txt"
@@ -173,6 +175,11 @@ def validate_explanation(result: dict, payload: dict) -> None:
     """Same deterministic schema/provenance checks for Gemini and Groq."""
     if not isinstance(result, dict) or set(result) != OUTPUT_KEYS:
         raise ValueError("Response does not match the required top-level JSON schema.")
+    try:
+        GroundedExplanationContentResponse.model_validate(result, strict=True)
+    except ValidationError:
+        raise ValueError("Response does not match the required nested JSON schema.") from None
+
     if result["skill"] != payload["skill_gap"]["skill"]:
         raise ValueError("Model changed the requested skill.")
     if result["target_role"] != payload["target_role"]["family"]:

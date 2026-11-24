@@ -689,6 +689,8 @@ function App() {
                           Generated from retrieved job-posting evidence.
                         </span>
                       </>
+                    ) : analysis.explanation_status === "not_required" ? (
+                      <h3>Explanation not required</h3>
                     ) : (
                       <>
                         <h3>Explanation unavailable</h3>
