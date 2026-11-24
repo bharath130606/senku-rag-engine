@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 from argparse import Namespace
-from contextlib import redirect_stdout
+from contextlib import ExitStack, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -23,10 +23,12 @@ TEST_DSN = "dbname=unit_test"
 
 class DatabaseConfigTests(unittest.TestCase):
     def setUp(self):
-        directory = self.enterContext(tempfile.TemporaryDirectory())
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        directory = stack.enter_context(tempfile.TemporaryDirectory())
         self.env_file = Path(directory) / ".env"
-        self.enterContext(patch.object(database_config, "ENV_FILE", self.env_file))
-        self.enterContext(patch.dict(os.environ, {}, clear=True))
+        stack.enter_context(patch.object(database_config, "ENV_FILE", self.env_file))
+        stack.enter_context(patch.dict(os.environ, {}, clear=True))
 
     def test_project_dotenv_fallback_and_environment_precedence(self):
         self.env_file.write_text(
