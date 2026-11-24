@@ -17,7 +17,8 @@ export function GroundedExplanation({ analysis }: { analysis: AnalysisResponse }
             <h3>Why {content.skill}?</h3>
             <p>{content.why_it_matters}</p>
             <p className="source-meta">
-              {grounded.provider} · {grounded.evidence_count} evidence records
+              {grounded.provider} · {grounded.evidence_count} evidence{" "}
+              {grounded.evidence_count === 1 ? "record" : "records"}
             </p>
             {content.employer_expectations.length > 0 && (
               <div className="detail">

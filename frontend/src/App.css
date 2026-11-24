@@ -629,3 +629,136 @@ fieldset:disabled .primary {
     justify-self: start;
   }
 }
+
+.spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #537e71;
+  border-top-color: #103e30;
+  border-radius: 50%;
+  animation: rotate 1s linear infinite;
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+.request-feedback,
+.request-error {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  font-size: 0.84rem;
+}
+.elapsed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--teal);
+}
+.elapsed svg {
+  width: 17px;
+  height: 17px;
+}
+.elapsed [role="timer"] {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.request-feedback p {
+  margin-top: 6px;
+}
+.request-error {
+  color: var(--amber);
+}
+.results-link {
+  display: table;
+  margin: 12px auto 0;
+  font-size: 0.83rem;
+  color: var(--teal);
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}
+.skeleton-metric i,
+.skeleton-rows i {
+  display: block;
+  background: #32404f;
+  border-radius: 4px;
+}
+.skeleton-metric .metric-label {
+  min-height: 30px;
+}
+.skeleton-metric i:first-of-type {
+  height: 28px;
+  width: 35%;
+  margin: 11px 0 6px;
+}
+.skeleton-metric i:last-child {
+  height: 12px;
+  width: 68%;
+}
+.skeleton-rows {
+  display: grid;
+  gap: 16px;
+  padding-top: 22px;
+}
+.skeleton-rows i {
+  height: 12px;
+  width: 80%;
+}
+.skeleton-rows i:nth-child(2) {
+  width: 64%;
+}
+.skeleton-rows i:nth-child(3) {
+  width: 73%;
+}
+
+@media (max-width: 520px) {
+  .skeleton-metric i:first-of-type {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    width: 34px;
+    margin: 0;
+  }
+}
+
+main.frame {
+  padding-bottom: 48px;
+}
+.workspace {
+  padding-bottom: 0;
+}
+.workspace:has(.skill-gap) {
+  grid-template-rows: auto 1fr;
+}
+.workspace:has(.skill-gap) > .results {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.insights {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 18px 24px;
+  align-items: start;
+  margin-top: 24px;
+}
+.insights .limitations {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .workspace:has(.skill-gap) {
+    grid-template-rows: auto;
+  }
+  .workspace:has(.skill-gap) > .results {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .insights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

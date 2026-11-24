@@ -1,61 +1,43 @@
+import type { AnalysisRequest, AnalysisResponse } from "../types/analysis";
 
-import type {
-  AnalysisRequest,
-  AnalysisResponse,
-} from "../types/analysis";
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(
+  /\/+$/,
+  "",
+);
 
-// Read the backend URL from frontend/.env
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
-).replace(/\/+$/, "");
+// Only messages authored here may be displayed as request errors.
+export class AnalysisRequestError extends Error {}
 
-/**
- * Sends a student profile to the SENKU FastAPI backend
- * and returns the complete skill-gap analysis.
- */
 export async function analyzeStudent(
   request: AnalysisRequest,
+  signal?: AbortSignal,
 ): Promise<AnalysisResponse> {
   let response: Response;
 
   try {
     response = await fetch(`${API_BASE_URL}/api/v1/analyze`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
+      signal,
     });
   } catch {
-    throw new Error(
-      "Unable to connect to SENKU API. Check that the backend is running.",
-    );
+    throw new AnalysisRequestError("Couldn’t reach SENKU. Check your connection, then retry.");
   }
 
   if (!response.ok) {
-    let errorMessage = `Analysis request failed (HTTP ${response.status}).`;
-
-    try {
-      const errorData: { detail?: unknown } = await response.json();
-
-      if (typeof errorData.detail === "string") {
-        errorMessage = errorData.detail;
-      } else if (errorData.detail !== undefined) {
-        errorMessage = JSON.stringify(errorData.detail);
-      }
-    } catch {
-      // Keep the default HTTP error message if the response isn't JSON.
+    if (response.status === 400 || response.status === 422) {
+      throw new AnalysisRequestError(
+        "SENKU couldn’t accept this profile. Review your skills and target, then retry.",
+      );
     }
-
-    throw new Error(errorMessage);
+    throw new AnalysisRequestError(
+      "SENKU couldn’t complete this analysis. Please retry in a moment.",
+    );
   }
-
   return (await response.json()) as AnalysisResponse;
 }
 
-/**
- * Checks whether the SENKU backend is reachable.
- */
 export async function checkApiHealth(): Promise<boolean> {
   try {
     const response = await fetch(`${API_BASE_URL}/health`);
@@ -64,4 +46,3 @@ export async function checkApiHealth(): Promise<boolean> {
     return false;
   }
 }
-		
