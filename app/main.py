@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from app.analysis_timing import analysis_timing, time_stage
 from app.schemas.student import StudentRequest
 from app.schemas.analysis import AnalysisResponse
 
@@ -62,14 +63,20 @@ def analyze_student(request: StudentRequest):
         -> Grounded explanation
     """
 
+    with analysis_timing():
+        return _analyze_student(request)
+
+
+def _analyze_student(request: StudentRequest):
     try:
         # --------------------------------------------------
         # STEP 1: Normalize and match student skills
         # --------------------------------------------------
 
-        student_result = match_student_skills(
-            request.current_skills
-        )
+        with time_stage("catalog_skill_matching"):
+            student_result = match_student_skills(
+                request.current_skills
+            )
 
         normalized_student_skills = [
             item["normalized_skill"]
@@ -80,32 +87,35 @@ def analyze_student(request: StudentRequest):
         # STEP 2: Retrieve role-specific market demand
         # --------------------------------------------------
 
-        demand_result = get_skill_demand(
-            target_role_family=request.target_role_family,
-            target_seniority=request.target_seniority,
-            limit=30,
-        )
+        with time_stage("sql_market_demand"):
+            demand_result = get_skill_demand(
+                target_role_family=request.target_role_family,
+                target_seniority=request.target_seniority,
+                limit=30,
+            )
 
         # --------------------------------------------------
         # STEP 3: Compare student skills with market demand
         # --------------------------------------------------
 
-        skill_gap_result = compare_skills_with_demand(
-            student_matches=student_result,
-            market_demand=demand_result,
-        )
+        with time_stage("skill_gap_analysis"):
+            skill_gap_result = compare_skills_with_demand(
+                student_matches=student_result,
+                market_demand=demand_result,
+            )
 
-        skill_gap_result["student_skills"] = (
-            normalized_student_skills
-        )
+            skill_gap_result["student_skills"] = (
+                normalized_student_skills
+            )
 
         # --------------------------------------------------
         # STEP 4: Generate the top-five learning roadmap
         # --------------------------------------------------
 
-        roadmap_result = generate_roadmap(
-            skill_gap_result
-        )
+        with time_stage("roadmap_generation"):
+            roadmap_result = generate_roadmap(
+                skill_gap_result
+            )
 
         # --------------------------------------------------
         # STEP 5: Generate one grounded explanation
@@ -164,11 +174,8 @@ def analyze_student(request: StudentRequest):
             except Exception:
                 # Explanation failure must not discard
                 # successful market analysis and roadmap.
-                logger.exception(
-                    "Grounded explanation generation failed "
-                    "for skill: %s",
-                    skill_name,
-                )
+                # Provider and driver exceptions can contain sensitive data.
+                logger.error("Grounded explanation generation failed")
 
                 explanation_status = "unavailable"
 
@@ -242,7 +249,8 @@ def analyze_student(request: StudentRequest):
         ) from exc
 
     except Exception as exc:
-        logger.exception("SENKU analysis pipeline failed")
+        # Driver exceptions can contain connection and query details.
+        logger.error("SENKU analysis pipeline failed")
 
         raise HTTPException(
             status_code=500,
