@@ -25,21 +25,22 @@ Idempotency:
     ON CONFLICT DO NOTHING, prevents duplicate inserts on reruns.
 """
 
-import os
 import sys
+from pathlib import Path
 
 import psycopg2
 from psycopg2.extras import execute_values
+
+# Support direct execution from the scripts directory.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.database_config import get_database_url
 
 
 # ---------------------------------------------------------
 # 1. Configuration
 # ---------------------------------------------------------
-
-DB_DSN = os.getenv(
-    "SENKU_DSN",
-    "postgresql://senku:senku_dev@localhost:5432/senku"
-)
 
 SCHEMA = "linkedin_2024"
 SOURCE_TABLE = "job_skills"
@@ -124,7 +125,7 @@ def main():
         # Connect to PostgreSQL.
         print("[1/5] Connecting to PostgreSQL...")
 
-        connection = psycopg2.connect(DB_DSN)
+        connection = psycopg2.connect(get_database_url("SENKU_DSN"))
 
         # Use a named cursor to stream source rows instead of
         # loading the entire source table into memory.

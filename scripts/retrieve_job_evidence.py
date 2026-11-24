@@ -9,14 +9,20 @@ during Block 5 (FastAPI integration).
 
 import argparse
 import sys
+from pathlib import Path
 
 import psycopg
 from pgvector import Vector
 from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
 
+# Support direct execution from the scripts directory.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-DATABASE_URL = "postgresql://senku:senku_dev@localhost:5432/senku"
+from app.database_config import get_database_url
+
+
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 MODEL_LOCAL_ONLY = True
 
@@ -56,6 +62,7 @@ def parse_args():
 
 def main():
     args = parse_args()
+    database_url = get_database_url()
 
     print("SENKU semantic evidence retrieval (unique jobs)")
     print(f"Role family : {args.family}")
@@ -118,7 +125,7 @@ def main():
         LIMIT %s;
     """
 
-    with psycopg.connect(DATABASE_URL) as conn:
+    with psycopg.connect(database_url) as conn:
         register_vector(conn)
         with conn.cursor() as cur:
             # Retain the configured HNSW search breadth for this connection.

@@ -14,6 +14,7 @@ parsed and passed through the same deterministic SENKU validator.
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -36,9 +37,14 @@ from pgvector import Vector
 from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
 
+# Support direct execution from the scripts directory.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.database_config import get_database_url
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PROMPT_PATH = PROJECT_ROOT / "prompts" / "grounded_explanation.txt"
-DATABASE_URL = "postgresql://senku:senku_dev@localhost:5432/senku"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 GEMINI_MODELS = [
@@ -80,6 +86,8 @@ def retrieve_unique_job_evidence(
     if not query.strip() or not 1 <= top_k <= 50:
         raise ValueError("Query must be non-empty and top_k must be 1-50.")
 
+    database_url = get_database_url()
+
     model = SentenceTransformer(EMBEDDING_MODEL, local_files_only=True)
     if model.get_embedding_dimension() != 384:
         raise RuntimeError("Expected 384-dimensional query embeddings.")
@@ -104,7 +112,7 @@ def retrieve_unique_job_evidence(
         ORDER BY distance ASC
         LIMIT %s;
     """
-    with psycopg.connect(DATABASE_URL) as conn:
+    with psycopg.connect(database_url) as conn:
         register_vector(conn)
         with conn.cursor() as cur:
             cur.execute("SET hnsw.ef_search = 100;")
