@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Dashboard unmount test</title>
+  </head>
+  <body>
+    <button id="leave">Close dashboard</button>
+    <div id="root"></div>
+    <script type="module">
+      import { createElement } from "react";
+      import { createRoot } from "react-dom/client";
+      import App from "../../src/App.tsx";
+      const root = createRoot(document.getElementById("root"));
+      root.render(createElement(App));
+      document.getElementById("leave").onclick = () => root.unmount();
+    </script>
+  </body>
+</html>
