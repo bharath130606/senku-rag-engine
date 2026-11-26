@@ -9,12 +9,12 @@ export function SkillGap({
   missing: SkillGapItemResponse[];
 }) {
   return (
-    <section className="panel skill-gap" aria-labelledby="gap-title">
-      <div className="panel-title">
+    <section className="analysis-panel skill-gap" aria-labelledby="gap-title">
+      <div className="analysis-heading">
         <Icon name="matched" />
         <h2 id="gap-title">Skill gap analysis</h2>
       </div>
-      <p className="subtitle">Catalog matches reflect your self-reported skills.</p>
+      <p className="analysis-subtitle">Catalog matches reflect your self-reported skills.</p>
       <div className="gap-groups">
         <div>
           <h3>Matched skills</h3>

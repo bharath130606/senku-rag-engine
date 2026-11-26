@@ -7,8 +7,8 @@ export function GroundedExplanation({ analysis }: { analysis: AnalysisResponse }
   const required = analysis.explanation_status !== "not_required";
   return (
     <>
-      <section className="panel explanation-panel" aria-labelledby="explanation-title">
-        <div className="panel-title">
+      <section className="analysis-panel explanation-panel" aria-labelledby="explanation-title">
+        <div className="analysis-heading">
           <Icon name="evidence" />
           <h2 id="explanation-title">Grounded explanation</h2>
         </div>
@@ -79,8 +79,8 @@ export function GroundedExplanation({ analysis }: { analysis: AnalysisResponse }
           </>
         )}
       </section>
-      <section className="panel limitations">
-        <h2>Analysis limitations</h2>
+      <section className="analysis-panel limitations" aria-labelledby="limitations-title">
+        <h2 id="limitations-title">Analysis limitations</h2>
         {analysis.limitations.length > 0 ? (
           <ul>
             {analysis.limitations.map((line, i) => (

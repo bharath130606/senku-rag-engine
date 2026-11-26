@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AppShell, type Page } from "./components/AppShell";
 import { SkillProfile } from "./components/SkillProfile";
 import { SkillGap } from "./components/SkillGap";
-import { MarketOverview } from "./components/MarketOverview";
-import { LearningRoadmap } from "./components/LearningRoadmap";
+import { MarketOverview, MarketDemand } from "./components/MarketOverview";
+import { RecommendedCourses, RoleRoadmaps } from "./components/LearningRoadmap";
+import { LearningOverview, MyCourses } from "./components/LearningActivity";
 import { GroundedExplanation } from "./components/GroundedExplanation";
 import { RequestFeedback, ResultsSkeleton } from "./components/RequestFeedback";
+import { Icon } from "./components/Icon";
 import { AnalysisRequestError, analyzeStudent } from "./services/analysisService";
 import type { AnalysisRequest, AnalysisResponse } from "./types/analysis";
 import "./App.css";
@@ -15,12 +18,78 @@ type RequestState =
   | { kind: "complete"; analysis: AnalysisResponse }
   | { kind: "failed"; message: string };
 
-const idle = { kind: "idle" } as const;
+function currentPage(): Page {
+  switch (window.location.hash) {
+    case "#courses": return "courses";
+    case "#roadmaps": return "roadmaps";
+    case "#practice": return "practice";
+    case "#assessments": return "assessments";
+    default: return "home";
+  }
+}
+
+function ComingSoon({ page, onDiscover }: {
+  page: "practice" | "assessments";
+  onDiscover: () => void;
+}) {
+  const practice = page === "practice";
+  return (
+    <section className="coming-page">
+      <h1>{practice ? "Practice Arena" : "Assessments"}</h1>
+      <div className="coming-panel">
+        <span className="coming-icon"><Icon name={practice ? "profile" : "matched"} /></span>
+        <h2>Coming Soon</h2>
+        <p>{practice ? "Practice exercises will appear here when they become available." : "Skill assessments will appear here when they become available."}</p>
+        <button type="button" onClick={onDiscover}>Go to skill analyzer <Icon name="arrow" /></button>
+      </div>
+    </section>
+  );
+}
 
 function App() {
-  const [state, setState] = useState<RequestState>(idle);
+  const [page, setPage] = useState<Page>(currentPage);
+  const [state, setState] = useState<RequestState>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
+  const focusAnalyzer = useRef(false);
   useEffect(() => () => active.current?.abort(), []);
+
+  useEffect(() => {
+    const syncPage = () => setPage(currentPage());
+    window.addEventListener("hashchange", syncPage);
+    return () => window.removeEventListener("hashchange", syncPage);
+  }, []);
+
+  function navigate(next: Page) {
+    window.location.hash = next;
+    setPage(next);
+    const main = document.getElementById("dashboard");
+    if (main?.contains(document.activeElement)) main.focus({ preventScroll: true });
+  }
+
+  function focusProfile() {
+    const section = document.getElementById("profile");
+    section?.scrollIntoView({ block: "start" });
+    const control = section?.querySelector<HTMLSelectElement>("select:enabled");
+    (control ?? section)?.focus({ preventScroll: true });
+  }
+
+  function discover() {
+    if (page === "home") {
+      focusProfile();
+    } else {
+      focusAnalyzer.current = true;
+      navigate("home");
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (page === "home" && focusAnalyzer.current) {
+      focusAnalyzer.current = false;
+      focusProfile();
+    } else if (!["#profile", "#results", "#market", "#roadmap"].includes(window.location.hash)) {
+      window.scrollTo(0, 0);
+    }
+  }, [page]);
 
   async function analyze(request: AnalysisRequest) {
     if (active.current) return;
@@ -35,11 +104,11 @@ function App() {
         const message =
           error instanceof AnalysisRequestError
             ? error.message
-            : "SENKU returned an unreadable response. Please retry.";
+            : "Arizon returned an unreadable response. Please retry.";
         setState({ kind: "failed", message });
       }
     } finally {
-      active.current = null;
+      if (active.current === controller) active.current = null;
     }
   }
 
@@ -55,80 +124,52 @@ function App() {
         ? "Results ready · explanation unavailable"
         : "Analysis complete",
   }[state.kind];
+
   return (
-    <>
-      <a className="skip-link" href="#dashboard">
-        Skip to dashboard
-      </a>
-      <header className="masthead">
-        <div className="frame masthead-inner">
-          <a className="brand" href="#dashboard" aria-label="SENKU dashboard">
-            <img src="/favicon.svg" alt="" />
-            SENKU
-          </a>
-          <span className="brand-description">Career intelligence</span>
-          <nav aria-label="Dashboard sections">
-            <a href="#profile">Skill profile</a>
-            <a href="#market">Market overview</a>
-            <a href="#roadmap">Roadmap</a>
-          </nav>
-        </div>
-      </header>
-      <main id="dashboard" className="frame" tabIndex={-1}>
-        <div className="page-heading">
+    <AppShell page={page} onNavigate={navigate}>
+      {/* Keeping the Home view mounted preserves form drafts and the active request timer. */}
+      <div className="home-page" hidden={page !== "home"}>
+        <header className="home-heading">
           <div>
-            <h1>Career dashboard</h1>
-            <p>Compare your skills with hiring demand and plan what to learn next.</p>
+            <p className="home-eyebrow">Your personal learning space</p>
+            <h1>Your learning universe.</h1>
           </div>
-          <span
-            className={`status ${state.kind === "failed" || analysis?.status === "partial_success" ? "attention" : ""}`}
-            role="status"
-          >
-            <i aria-hidden="true" />
-            {status}
-          </span>
-        </div>
-        <div className="workspace">
-          <SkillProfile
-            loading={state.kind === "pending"}
-            retry={state.kind === "failed"}
-            onAnalyze={analyze}
-            onProfileChange={() => {
-              if (!active.current) setState(idle);
-            }}
-          >
-            {state.kind === "pending" && <RequestFeedback startedAt={state.startedAt} />}
-            {state.kind === "failed" && (
-              <p className="request-error" role="alert">
-                {state.message}
-              </p>
-            )}
-            {analysis && (
-              <a className="results-link" href="#market">
-                View analysis results ↓
-              </a>
-            )}
-          </SkillProfile>
-          <div className="results" id="results" aria-busy={state.kind === "pending"}>
-            {state.kind === "pending" ? (
-              <ResultsSkeleton />
-            ) : (
-              <>
-                <MarketOverview analysis={analysis} missingCount={missing.length} />
-                {!analysis && <LearningRoadmap analysis={null} />}
-              </>
-            )}
-          </div>
-          {analysis && <SkillGap analysis={analysis} missing={missing} />}
-        </div>
-        {analysis && (
-          <div className="insights">
-            <LearningRoadmap analysis={analysis} />
-            <GroundedExplanation analysis={analysis} />
-          </div>
-        )}
-      </main>
-    </>
+          <span className={`home-status home-status-${state.kind}`} role="status">{status}</span>
+        </header>
+        <LearningOverview onDiscover={discover} onOpenCourses={() => navigate("courses")} />
+        <SkillProfile
+          loading={state.kind === "pending"}
+          retry={state.kind === "failed"}
+          onAnalyze={analyze}
+          onProfileChange={() => {
+            if (state.kind === "failed") setState({ kind: "idle" });
+          }}
+        >
+          {state.kind === "pending" && <RequestFeedback startedAt={state.startedAt} />}
+          {state.kind === "failed" && <p className="request-error" role="alert">{state.message}</p>}
+        </SkillProfile>
+        {page === "home" && <div className="home-results" id="results" aria-busy={state.kind === "pending"}>
+          {state.kind === "pending" ? <ResultsSkeleton /> : (
+            <>
+              <MarketOverview analysis={analysis} missingCount={missing.length} />
+              <RecommendedCourses analysis={analysis} onOpenRoadmap={() => navigate("roadmaps")} />
+              {analysis && (
+                <>
+                  <div className="home-market-detail">
+                    <MarketDemand analysis={analysis} />
+                    <SkillGap analysis={analysis} missing={missing} />
+                  </div>
+                  <GroundedExplanation analysis={analysis} />
+                </>
+              )}
+            </>
+          )}
+        </div>}
+      </div>
+      {page === "courses" && <MyCourses onDiscover={discover} />}
+      {page === "roadmaps" && <RoleRoadmaps analysis={analysis} onAnalyze={discover} />}
+      {(page === "practice" || page === "assessments") && <ComingSoon page={page} onDiscover={discover} />}
+    </AppShell>
   );
 }
 
