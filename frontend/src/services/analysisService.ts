@@ -22,17 +22,17 @@ export async function analyzeStudent(
       signal,
     });
   } catch {
-    throw new AnalysisRequestError("Couldn’t reach SENKU. Check your connection, then retry.");
+    throw new AnalysisRequestError("Couldn’t reach Arizon. Check your connection, then retry.");
   }
 
   if (!response.ok) {
     if (response.status === 400 || response.status === 422) {
       throw new AnalysisRequestError(
-        "SENKU couldn’t accept this profile. Review your skills and target, then retry.",
+        "Arizon couldn’t accept this profile. Review your skills and target, then retry.",
       );
     }
     throw new AnalysisRequestError(
-      "SENKU couldn’t complete this analysis. Please retry in a moment.",
+      "Arizon couldn’t complete this analysis. Please retry in a moment.",
     );
   }
   return (await response.json()) as AnalysisResponse;

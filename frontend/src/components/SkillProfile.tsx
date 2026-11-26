@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AnalysisRequest, RoleFamily, SeniorityLevel } from "../types/analysis";
 import { Icon } from "./Icon";
 import { roleLabels } from "./roleLabels";
+import "../analysis.css";
 
 type Props = {
   loading: boolean;
@@ -49,79 +50,78 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
   }
 
   return (
-    <section className="panel profile" id="profile" aria-labelledby="profile-title">
-      <div className="panel-title">
-        <Icon name="profile" />
-        <h2 id="profile-title">Skill profile</h2>
+    <section className="analysis-panel profile" id="profile" aria-labelledby="profile-title" tabIndex={-1}>
+      <div className="analysis-heading">
+        <span className="analysis-heading-icon"><Icon name="profile" /></span>
+        <h2 id="profile-title">Skill analyzer</h2>
       </div>
       <form onSubmit={submit}>
         <fieldset disabled={loading}>
           <legend className="sr-only">Your target and current skills</legend>
-          <label htmlFor="role">Target role family</label>
-          <div className="select-wrap">
-            <select
-              id="role"
-              value={role}
-              onChange={(e) => {
-                setRole(e.target.value as RoleFamily);
-                onProfileChange();
-              }}
-            >
-              {Object.entries(roleLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <Icon name="down" />
-          </div>
-          <label htmlFor="seniority">Target seniority</label>
-          <div className="select-wrap">
-            <select
-              id="seniority"
-              value={seniority}
-              onChange={(e) => {
-                setSeniority(e.target.value as SeniorityLevel);
-                onProfileChange();
-              }}
-            >
-              <option>Associate</option>
-              <option>Mid senior</option>
-            </select>
-            <Icon name="down" />
-          </div>
-          <div className="skills-group">
-            <label htmlFor="skill-entry">Current skills</label>
-            <div className="entry-row">
-              <input
-                ref={input}
-                id="skill-entry"
-                value={skillInput}
-                placeholder="Add a skill…"
-                aria-invalid={validation ? true : undefined}
-                aria-describedby={validation ? "skill-error" : undefined}
-                onChange={(e) => setSkillInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    commitSkill();
-                  }
-                }}
-              />
-              <button className="add" type="button" aria-label="Add skill" onClick={commitSkill}>
-                <Icon name="plus" />
-              </button>
+          <div className="profile-controls">
+            <div className="target-field">
+              <label htmlFor="role">Target role family</label>
+              <div className="select-wrap">
+                <select
+                  id="role"
+                  value={role}
+                  onChange={(event) => {
+                    setRole(event.target.value as RoleFamily);
+                    onProfileChange();
+                  }}
+                >
+                  {Object.entries(roleLabels).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+                <Icon name="down" />
+              </div>
             </div>
-            {validation && (
-              <p className="warning" id="skill-error" role="alert">
-                {validation}
-              </p>
-            )}
+            <div className="target-field">
+              <label htmlFor="seniority">Target seniority</label>
+              <div className="select-wrap">
+                <select
+                  id="seniority"
+                  value={seniority}
+                  onChange={(event) => {
+                    setSeniority(event.target.value as SeniorityLevel);
+                    onProfileChange();
+                  }}
+                >
+                  <option>Associate</option>
+                  <option>Mid senior</option>
+                </select>
+                <Icon name="down" />
+              </div>
+            </div>
+            <div className="skill-entry-field">
+              <label htmlFor="skill-entry">Current skills</label>
+              <div className="skill-entry-row">
+                <input
+                  ref={input}
+                  id="skill-entry"
+                  value={skillInput}
+                  placeholder="Add a skill…"
+                  aria-invalid={validation ? true : undefined}
+                  aria-describedby={validation ? "skill-error" : undefined}
+                  onChange={(event) => setSkillInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      commitSkill();
+                    }
+                  }}
+                />
+                <button type="button" className="add-skill" aria-label="Add skill" title="Add skill" onClick={commitSkill}>
+                  <Icon name="plus" />
+                </button>
+              </div>
+            </div>
             {skills.length > 0 && (
-              <ul className="chips declared" aria-label="Current skills">
+              <ul className="declared-skills" aria-label="Current skills">
                 {skills.map((skill) => (
                   <li key={skill}>
-                    {skill}
+                    <span>{skill}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${skill}`}
@@ -136,11 +136,12 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
                 ))}
               </ul>
             )}
+            <button type="submit" className="analyze-button">
+              {loading ? "Analyzing profile…" : retry ? "Retry analysis" : "Analyze skills"}
+              {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow" />}
+            </button>
           </div>
-          <button type="submit" className="primary">
-            {loading ? "Analyzing profile…" : retry ? "Retry analysis" : "Analyze my profile"}
-            {loading ? <span className="spinner" aria-hidden="true" /> : <Icon name="arrow" />}
-          </button>
+          {validation && <p className="skill-validation" id="skill-error" role="alert">{validation}</p>}
         </fieldset>
         {children}
       </form>

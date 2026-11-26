@@ -1,0 +1,232 @@
+.learning-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(260px, 1fr);
+  gap: var(--space-4);
+}
+
+.resume-card, .activity-card, .library-empty, .enrolled-course {
+  min-width: 0;
+  border-radius: var(--radius-card);
+}
+
+.resume-card {
+  --planet-lit: color-mix(in srgb, var(--violet) 23%, white);
+  --planet-mid: color-mix(in srgb, var(--violet) 67%, white);
+  --planet-shadow: color-mix(in srgb, var(--violet) 73%, var(--deep-space));
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  padding: var(--space-6) var(--space-7);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--violet) 92%, var(--deep-space)), var(--violet) 60%, color-mix(in srgb, var(--violet) 86%, white));
+  color: white;
+}
+
+.resume-content {
+  position: relative;
+  width: 68%;
+}
+
+.resume-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--selected);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.resume-label .icon, .learning-action .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.resume-card h2 {
+  color: white;
+  margin-block: var(--space-2) var(--space-1);
+  font-family: var(--font-heading);
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  line-height: 1.17;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.resume-content p {
+  color: var(--selected);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.learning-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  min-height: 42px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-button);
+  font-weight: 650;
+  font-size: .85rem;
+  background: var(--lime);
+  color: var(--deep-space);
+  transition: background-color .18s ease;
+}
+
+.learning-action:hover {
+  background: color-mix(in srgb, var(--lime) 82%, white);
+}
+
+.resume-card .learning-action:focus-visible {
+  outline-color: white;
+}
+
+.orbit-planet {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 50%;
+  right: -1%;
+  transform: translateY(-50%);
+  width: 42%;
+  height: auto;
+  max-height: 115%;
+  color: var(--selected);
+}
+
+.activity-card, .library-empty, .enrolled-course {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-card);
+}
+
+.activity-card {
+  display: grid;
+  align-content: center;
+  padding: var(--space-4) var(--space-5);
+}
+
+.activity-card h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-size: 1rem;
+  letter-spacing: -.025em;
+}
+
+.activity-card h2 svg {
+  color: var(--violet);
+  flex: none;
+}
+
+.activity-streaks {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-streaks dt, .activity-caption {
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.activity-streaks dd {
+  color: var(--violet);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.4rem;
+  line-height: 1.15;
+  margin-top: 2px;
+}
+
+.activity-streaks div + div { text-align: right; }
+.activity-streaks div + div dd { font-size: 1rem; color: var(--ink); }
+
+.activity-calendar {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.activity-day {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--selected);
+}
+
+.activity-day.is-active {
+  background: var(--success);
+}
+
+.activity-caption {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.course-library { display: grid; gap: var(--space-6); }
+
+.library-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  min-height: 320px;
+  padding: var(--space-8) var(--space-5);
+}
+
+.library-illustration { width: 136px; margin-bottom: var(--space-4); }
+.library-empty h2 { font-size: 1.35rem; }
+.library-empty p { max-width: 40ch; margin-top: var(--space-2); }
+.library-empty .learning-action { background: var(--violet); color: white; }
+.library-empty .learning-action:hover { background: color-mix(in srgb, var(--violet) 82%, var(--deep-space)); }
+
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  list-style: none;
+  padding: 0;
+  gap: var(--space-4);
+}
+
+.enrolled-course {
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.library-course-icon {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  background: var(--selected);
+  color: var(--violet);
+  border-radius: var(--radius-button);
+}
+
+.enrolled-course h2 { margin-block: var(--space-4) var(--space-1); }
+
+@container (max-width: 390px) {
+  .resume-content { width: 74%; }
+  .orbit-planet { right: -9%; opacity: .8; }
+}
+
+@media (max-width: 767px) {
+  .learning-overview { grid-template-columns: minmax(0, 1fr); }
+  .resume-card { padding: var(--space-5); min-height: 176px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learning-action { transition: none; }
+}

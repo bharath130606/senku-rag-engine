@@ -23,7 +23,7 @@ export function RequestFeedback({ startedAt }: { startedAt: number }) {
       </div>
       <p role="status">
         {elapsed >= LONG_WAIT_SECONDS
-          ? "This request is taking longer than usual. Keep this page open while SENKU waits for the response."
+          ? "This request is taking longer than usual. Keep this page open while Arizon waits for the response."
           : "Waiting for your analysis results."}
       </p>
     </div>
@@ -34,12 +34,12 @@ export function ResultsSkeleton() {
   return (
     <>
       <section id="market" aria-label="Market overview">
-        <div className="section-title">
+        <div className="market-heading">
           <h2>Market overview</h2>
         </div>
         <div className="metrics" aria-hidden="true">
           {["Job postings", "Matched skills", "Missing skills"].map((label) => (
-            <div className="panel metric skeleton-metric" key={label}>
+            <div className="analysis-panel metric skeleton-metric" key={label}>
               <span className="metric-label">{label}</span>
               <i />
               <i />
@@ -47,8 +47,8 @@ export function ResultsSkeleton() {
           ))}
         </div>
       </section>
-      <section className="panel" aria-label="Market demand">
-        <div className="panel-title">
+      <section className="analysis-panel" aria-label="Market demand">
+        <div className="analysis-heading">
           <Icon name="demand" />
           <h2>Market demand</h2>
         </div>
@@ -58,10 +58,10 @@ export function ResultsSkeleton() {
           <i />
         </div>
       </section>
-      <section className="panel" id="roadmap" aria-label="Learning roadmap">
-        <div className="panel-title">
+      <section className="analysis-panel" aria-label="Recommended skill courses">
+        <div className="analysis-heading">
           <Icon name="roadmap" />
-          <h2>Learning roadmap</h2>
+          <h2>Recommended skill courses</h2>
         </div>
         <div className="skeleton-rows" aria-hidden="true">
           <i />
