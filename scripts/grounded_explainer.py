@@ -16,7 +16,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 import psycopg
 from dotenv import load_dotenv
@@ -82,7 +82,7 @@ def load_system_prompt() -> str:
 
 
 def retrieve_unique_job_evidence(
-    query: str, family: str, level: str, top_k: int = 5
+    query: str, family: str, level: str, top_k: int = 5, *, course_skill: str | None = None
 ) -> list[dict[str, Any]]:
     if family not in ALLOWED_FAMILIES or level not in ALLOWED_LEVELS:
         raise ValueError("Invalid target family or seniority.")
@@ -100,7 +100,16 @@ def retrieve_unique_job_evidence(
             query.strip(), normalize_embeddings=True, convert_to_numpy=True
         ).tolist())
 
-    sql = """
+    # A syllabus uses only postings with an accepted canonical skill association.
+    # The analyzer keeps its existing cohort-wide semantic search.
+    skill_filter = "" if course_skill is None else """
+              AND EXISTS (
+                  SELECT 1 FROM linkedin_2024.canonical_job_skills c
+                  WHERE c.job_link = job_evidence_chunks.job_link
+                    AND c.normalized_skill = %s
+                    AND c.classification IN ('TECHNICAL_SKILL', 'TECHNICAL_CONCEPT')
+              )"""
+    sql = f"""
         SELECT job_link, family, job_level, chunk_index, chunk_text,
                1 - distance AS similarity
         FROM (
@@ -112,6 +121,7 @@ def retrieve_unique_job_evidence(
               AND job_level = %s
               AND embedding IS NOT NULL
               AND BTRIM(chunk_text) !~* '^https?://\\S+$'
+            {skill_filter}
             ORDER BY job_link, embedding <=> %s
         ) AS best_chunk_per_job
         ORDER BY distance ASC
@@ -119,10 +129,13 @@ def retrieve_unique_job_evidence(
     """
     with time_stage("pgvector_evidence_retrieval"):
         with psycopg.connect(database_url) as conn:
+            if course_skill is not None:
+                conn.read_only = True
             register_vector(conn)
             with conn.cursor() as cur:
                 cur.execute("SET hnsw.ef_search = 100;")
-                cur.execute(sql, (query_vector, family, level, query_vector, top_k))
+                skill_params = () if course_skill is None else (course_skill,)
+                cur.execute(sql, (query_vector, family, level, *skill_params, query_vector, top_k))
                 rows = cur.fetchall()
 
         evidence, seen = [], set()
@@ -286,7 +299,20 @@ def _generate_with_groq(client: Groq, model_name: str,
 
 
 def generate_explanation(payload: dict) -> tuple[dict, str]:
-    """Try Gemini models first, then Groq models, with one shared validator."""
+    def decode(content: str) -> dict:
+        result = json.loads(content)
+        validate_explanation(result, payload)
+        return result
+
+    return generate_structured(load_system_prompt(), _make_user_content(payload), decode, time_stage)
+
+
+T = TypeVar("T")
+
+
+def generate_structured(system_prompt: str, user_content: str, decode: Callable[[str], T],
+                        stage) -> tuple[T, str]:
+    """Apply the caller's decoder inside each existing bounded provider attempt."""
     load_dotenv(PROJECT_ROOT / ".env", override=False)
 
     gemini_key = os.getenv("GEMINI_API_KEY")
@@ -301,8 +327,6 @@ def generate_explanation(payload: dict) -> tuple[dict, str]:
         if groq_key else None
     )
 
-    system_prompt = load_system_prompt()
-    user_content = _make_user_content(payload)
     failures: list[str] = []
     skip_gemini = False
     skip_groq = False
@@ -331,19 +355,18 @@ def generate_explanation(payload: dict) -> tuple[dict, str]:
         print(f"Trying {provider} model: {model_name}")
         try:
             if provider == "Google Gemini":
-                with time_stage("gemini_generation", attempt=attempt):
+                with stage("gemini_generation", attempt=attempt):
                     content = _generate_with_gemini(
                         client, model_name, system_prompt, user_content
                     )
             else:
-                with time_stage("groq_generation", attempt=attempt):
+                with stage("groq_generation", attempt=attempt):
                     content = _generate_with_groq(
                         client, model_name, system_prompt, user_content
                     )
 
-            with time_stage("schema_evidence_validation", attempt=attempt):
-                result = json.loads(content)
-                validate_explanation(result, payload)
+            with stage("schema_evidence_validation", attempt=attempt):
+                result = decode(content)
             return result, f"{provider}: {model_name}"
 
         except (json.JSONDecodeError, ValueError) as exc:

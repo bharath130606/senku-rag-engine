@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { syllabusFor } from "./fixtures/syllabus.mjs";
 import { generated, notRequired, unavailable } from "./fixtures/analysis.mjs";
 
 let server;
@@ -40,6 +41,8 @@ async function openPage(t, respond, { path = "", seed, external = [], ...options
     return route.abort();
   });
   await page.route("**/api/v1/analyze", respond);
+  await page.route("**/api/v1/learning/syllabus", route =>
+    route.fulfill({ json: syllabusFor(route.request().postDataJSON()) }));
   await page.goto(new URL(path, baseUrl).href);
   await page.getByRole("button", { name: "Analyze skills" }).waitFor();
   return page;
@@ -372,7 +375,7 @@ test("a new learner sees zero activity and no enrollments through analysis and n
   assert.equal(calls, 1);
 });
 
-test("course previews and the roadmap retain canonical identity, server order, priority and demand", async (t) => {
+test("course workspaces and the roadmap retain canonical identity, server order, priority and demand", async (t) => {
   // Keep a distinct server order so accidental client-side demand sorting is observable.
   const items = [2, 4, 0, 3, 1].map((index, order) => ({ ...generated.roadmap.items[index], sequence: order + 1 }));
   const fixture = { ...generated, roadmap: { ...generated.roadmap, items } };
@@ -397,18 +400,19 @@ test("course previews and the roadmap retain canonical identity, server order, p
     assert.ok(await card.getByRole("img", { name: "Not started" }).isVisible());
     assert.equal(await card.getByRole("progressbar").count(), 0);
   }
-  const opener = cards.first().getByRole("button", { name: `Course preview for ${items[0].skill}` });
+  const opener = cards.first().getByRole("button", { name: `Start learning · ${items[0].skill}` });
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: `${items[0].skill} course preview` });
+  const dialog = page.getByRole("dialog", { name: `${items[0].skill} learning workspace` });
   await dialog.waitFor();
   const preview = await dialog.innerText();
   assert.ok(preview.includes(items[0].priority));
   assert.ok(preview.includes(`${items[0].demand_percentage.toFixed(2)}%`));
-  assert.match(preview, /Phase 2/i);
+  await dialog.getByRole("heading", { name: "Course curriculum" }).waitFor();
+  assert.match(await dialog.innerText(), /0 \/ 10 topics/);
   assert.equal(await dialog.getByRole("button", { name: /^(Start|Resume|Enroll)/i }).count(), 0);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
-  assert.ok(await isFocused(opener));
+  assert.ok(await isFocused(cards.first().getByRole("button", { name: `Resume learning · ${items[0].skill}` })));
   await navigate(page, "Role Roadmaps");
   const pathway = page.getByRole("list", { name: "Learning pathway" });
   assert.deepEqual(await pathway.getByRole("heading").allTextContents(), items.map((item) => item.skill));

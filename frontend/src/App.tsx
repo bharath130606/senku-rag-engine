@@ -1,6 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppShell, type Page } from "./components/AppShell";
-import { SkillProfile } from "./components/SkillProfile";
+import { CurriculumDrawer } from "./components/CurriculumDrawer";
+import { LearningProvider, useLearning } from "./useLearning";
+import { courseKey, normalize, type Course } from "./types/syllabus";
+import { completedTopics, enrollmentFor } from "./learningStorage";
+import { roleLabels } from "./components/roleLabels";
+import { SkillProfile, type ProfileDraft } from "./components/SkillProfile";
 import { SkillGap } from "./components/SkillGap";
 import { MarketOverview, MarketDemand } from "./components/MarketOverview";
 import { RecommendedCourses, RoleRoadmaps } from "./components/LearningRoadmap";
@@ -47,6 +52,15 @@ function ComingSoon({ page, onDiscover }: {
 }
 
 function App() {
+  const learning = useLearning();
+  const [profile, setProfile] = useState<ProfileDraft>(() => {
+    const skills = ["Python", "PostgreSQL", "PyTorch", "Git", "Docker"];
+    for (const { course } of Object.values(learning.record.claims)) {
+      if (!skills.some(skill => normalize(skill) === course.skill_key)) skills.push(course.skill_name);
+    }
+    return { skills, skillInput: "", role: "AI_ML", seniority: "Associate" };
+  });
+  const claiming = useRef(false);
   const [page, setPage] = useState<Page>(currentPage);
   const [state, setState] = useState<RequestState>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
@@ -112,6 +126,34 @@ function App() {
     }
   }
 
+  async function claim(course: Course) {
+    if (claiming.current || active.current) return;
+    claiming.current = true;
+    try {
+      const key = courseKey(course);
+      let skill: string | undefined;
+      await learning.store.change(r => {
+        const entry = enrollmentFor(r, key);
+        const syllabus = r.syllabi[key];
+        if (!entry || !syllabus || r.claims[key] || completedTopics(entry, syllabus) !== syllabus.topics.length) return;
+        r.claims[key] = { course: syllabus.course, claimedAt: new Date().toISOString() };
+        skill = syllabus.course.skill_name;
+      });
+      if (!skill) return;
+      const skills = [...profile.skills];
+      for (const candidate of [profile.skillInput.trim(), skill]) {
+        if (candidate && !skills.some(s => normalize(s) === normalize(candidate))) skills.push(candidate);
+      }
+      setProfile(prev => ({ ...prev, skills, skillInput: "" }));
+      learning.close();
+      navigate("home");
+      requestAnimationFrame(focusProfile);
+      await analyze({ current_skills: skills, target_role_family: profile.role, target_seniority: profile.seniority });
+    } finally {
+      claiming.current = false;
+    }
+  }
+
   const analysis = state.kind === "complete" ? state.analysis : null;
   const missing =
     analysis?.skill_gap_analysis.skills.filter((s) => s.student_status === "MISSING") ?? [];
@@ -127,6 +169,7 @@ function App() {
 
   return (
     <AppShell page={page} onNavigate={navigate}>
+      {learning.temporary && <p className="storage-warning">Browser storage is unavailable or incompatible. Learning changes are available in this session only.</p>}
       {/* Keeping the Home view mounted preserves form drafts and the active request timer. */}
       <div className="home-page" hidden={page !== "home"}>
         <header className="home-heading">
@@ -138,6 +181,8 @@ function App() {
         </header>
         <LearningOverview onDiscover={discover} onOpenCourses={() => navigate("courses")} />
         <SkillProfile
+          profile={profile}
+          update={changes => setProfile(prev => ({ ...prev, ...changes }))}
           loading={state.kind === "pending"}
           retry={state.kind === "failed"}
           onAnalyze={analyze}
@@ -169,8 +214,13 @@ function App() {
       {page === "courses" && <MyCourses onDiscover={discover} />}
       {page === "roadmaps" && <RoleRoadmaps analysis={analysis} onAnalyze={discover} />}
       {(page === "practice" || page === "assessments") && <ComingSoon page={page} onDiscover={discover} />}
+      {learning.selected && <CurriculumDrawer key={courseKey(learning.selected.course)} offer={learning.selected}
+        analysisBusy={state.kind === "pending"} profileTarget={`${roleLabels[profile.role]} · ${profile.seniority}`}
+        onClaim={course => void claim(course)} />}
     </AppShell>
   );
 }
 
-export default App;
+export default function LearningApp() {
+  return <LearningProvider><App /></LearningProvider>;
+}

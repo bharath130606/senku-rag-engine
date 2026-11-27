@@ -1,10 +1,15 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AnalysisRequest, RoleFamily, SeniorityLevel } from "../types/analysis";
+import { normalize } from "../types/syllabus";
 import { Icon } from "./Icon";
 import { roleLabels } from "./roleLabels";
 import "../analysis.css";
 
+export type ProfileDraft = { skills: string[]; skillInput: string; role: RoleFamily; seniority: SeniorityLevel };
+
 type Props = {
+  profile: ProfileDraft;
+  update: (changes: Partial<ProfileDraft>) => void;
   loading: boolean;
   retry: boolean;
   children: ReactNode;
@@ -12,11 +17,8 @@ type Props = {
   onAnalyze: (request: AnalysisRequest) => void;
 };
 
-export function SkillProfile({ loading, retry, children, onAnalyze, onProfileChange }: Props) {
-  const [skills, setSkills] = useState(["Python", "PostgreSQL", "PyTorch", "Git", "Docker"]);
-  const [skillInput, setSkillInput] = useState("");
-  const [role, setRole] = useState<RoleFamily>("AI_ML");
-  const [seniority, setSeniority] = useState<SeniorityLevel>("Associate");
+export function SkillProfile({ profile, update, loading, retry, children, onAnalyze, onProfileChange }: Props) {
+  const { skills, skillInput, role, seniority } = profile;
   const [validation, setValidation] = useState("");
 
   const input = useRef<HTMLInputElement>(null);
@@ -24,11 +26,11 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
   function commitSkill() {
     const next = skillInput.trim();
     if (!next) return skills;
-    setSkillInput("");
+    update({ skillInput: "" });
     setValidation("");
-    if (skills.some((skill) => skill.toLowerCase() === next.toLowerCase())) return skills;
+    if (skills.some((skill) => normalize(skill) === normalize(next))) return skills;
     const updated = [...skills, next];
-    setSkills(updated);
+    update({ skills: updated });
     onProfileChange();
     return updated;
   }
@@ -66,7 +68,7 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
                   id="role"
                   value={role}
                   onChange={(event) => {
-                    setRole(event.target.value as RoleFamily);
+                    update({ role: event.target.value as RoleFamily });
                     onProfileChange();
                   }}
                 >
@@ -84,7 +86,7 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
                   id="seniority"
                   value={seniority}
                   onChange={(event) => {
-                    setSeniority(event.target.value as SeniorityLevel);
+                    update({ seniority: event.target.value as SeniorityLevel });
                     onProfileChange();
                   }}
                 >
@@ -104,7 +106,7 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
                   placeholder="Add a skill…"
                   aria-invalid={validation ? true : undefined}
                   aria-describedby={validation ? "skill-error" : undefined}
-                  onChange={(event) => setSkillInput(event.target.value)}
+                  onChange={(event) => update({ skillInput: event.target.value })}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                       event.preventDefault();
@@ -126,7 +128,7 @@ export function SkillProfile({ loading, retry, children, onAnalyze, onProfileCha
                       type="button"
                       aria-label={`Remove ${skill}`}
                       onClick={() => {
-                        setSkills(skills.filter((s) => s !== skill));
+                        update({ skills: skills.filter((s) => s !== skill) });
                         onProfileChange();
                       }}
                     >

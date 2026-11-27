@@ -1,19 +1,10 @@
-import { useId, useMemo, useSyncExternalStore } from "react";
-import {
-  activitySummary,
-  parseLearningRecord,
-  readLearningSnapshot,
-  subscribeToLearningRecord,
-  type Enrollment,
-  type LearningActivity,
-} from "../learningStorage";
+import { useId, useState } from "react";
+import { activitySummary, completedTopics, isEnrollment, nextTopic, type LearningActivity, type Enrollment } from "../learningStorage";
+import { cohort } from "../types/syllabus";
+import { useLearning } from "../useLearning";
 import { Icon } from "./Icon";
+import { ProgressRing } from "./LearningRoadmap";
 import "../learning.css";
-
-function useLearningRecord() {
-  const raw = useSyncExternalStore(subscribeToLearningRecord, readLearningSnapshot);
-  return useMemo(() => parseLearningRecord(raw), [raw]);
-}
 
 function OrbitPlanet() {
   const id = useId();
@@ -58,16 +49,28 @@ function OrbitPlanet() {
   );
 }
 
-function ResumeLearning({ hasCourses, onAction }: { hasCourses: boolean; onAction: () => void }) {
+function ResumeLearning({ onDiscover, onOpenCourses }: { onDiscover: () => void; onOpenCourses: () => void }) {
+  const { record, open } = useLearning();
+  const hasCourses = record.enrollments.length > 0;
+  const recent = record.enrollments.filter(isEnrollment).filter(entry => {
+    const syllabus = record.syllabi[entry.courseId];
+    return !syllabus || completedTopics(entry, syllabus) < syllabus.topics.length;
+  }).sort((a, b) => Date.parse(b.lastStudiedAt) - Date.parse(a.lastStudiedAt))[0];
+  const syllabus = recent && record.syllabi[recent.courseId];
+  const detail = recent ? syllabus
+    ? `${completedTopics(recent, syllabus)} of ${syllabus.topics.length} topics complete · Up next: ${nextTopic(recent, syllabus).title}`
+    : "Your curriculum is pending."
+    : hasCourses ? "Visit your library to review your courses." : "Analyze your skills to find your next course.";
+
   return (
     <section className="resume-card" aria-label="Resume learning">
       <OrbitPlanet />
       <div className="resume-content">
         <div className="resume-label"><Icon name="evidence" /> Resume learning</div>
-        <h2>{hasCourses ? "Your courses are here." : "Your journey starts here."}</h2>
-        <p>{hasCourses ? "Visit your library to see your enrolled courses." : "Analyze your skills to find your next course."}</p>
-        <button className="learning-action" type="button" onClick={onAction}>
-          {hasCourses ? "View my courses" : "Discover skills"} <Icon name="arrow" />
+        <h2>{recent ? recent.course.skill_name : hasCourses ? "Your courses are here." : "Your journey starts here."}</h2>
+        <p>{detail}</p>
+        <button className="learning-action" type="button" onClick={recent ? () => open(recent) : hasCourses ? onOpenCourses : onDiscover}>
+          {recent ? "Resume learning" : hasCourses ? "View my courses" : "Discover skills"} <Icon name="arrow" />
         </button>
       </div>
     </section>
@@ -116,11 +119,10 @@ export function LearningOverview({ onDiscover, onOpenCourses }: {
   onDiscover: () => void;
   onOpenCourses: () => void;
 }) {
-  const record = useLearningRecord();
-  const hasCourses = record.enrollments.length > 0;
+  const { record } = useLearning();
   return (
     <div className="learning-overview">
-      <ResumeLearning hasCourses={hasCourses} onAction={hasCourses ? onOpenCourses : onDiscover} />
+      <ResumeLearning onDiscover={onDiscover} onOpenCourses={onOpenCourses} />
       <ConsistencyTracker activity={record.activity} />
     </div>
   );
@@ -128,14 +130,20 @@ export function LearningOverview({ onDiscover, onOpenCourses }: {
 
 const courseStates = { enrolled: "Enrolled", in_progress: "In progress", completed: "Completed" };
 
-function EnrolledCourse({ course }: { course: Enrollment }) {
-  return (
-    <li className="enrolled-course">
-      <span className="library-course-icon"><Icon name="evidence" /></span>
-      <h2>{course.skill}</h2>
-      <p>{courseStates[course.status]}</p>
-    </li>
-  );
+function EnrolledCourse({ entry }: { entry: Enrollment }) {
+  const { record, open } = useLearning();
+  const syllabus = record.syllabi[entry.courseId];
+  const count = completedTopics(entry, syllabus);
+  return <li className="enrolled-course">
+    <span className="library-course-icon"><Icon name="evidence" /></span>
+    <ProgressRing completed={count} total={syllabus?.topics.length} />
+    <h2>{entry.course.skill_name}</h2><p>{cohort(entry.course)}</p>
+    <p>{syllabus ? `${count} of ${syllabus.topics.length} topics complete` : "Syllabus pending"}</p>
+    {record.claims[entry.courseId] && <p>Skill claimed</p>}
+    <button className="course-action" onClick={() => open(entry)}>
+      {count === syllabus?.topics.length ? "Review course" : "Resume learning"} <Icon name="arrow" />
+    </button>
+  </li>;
 }
 
 function LibraryIllustration() {
@@ -155,14 +163,30 @@ function LibraryIllustration() {
 }
 
 export function MyCourses({ onDiscover }: { onDiscover: () => void }) {
-  const { enrollments } = useLearningRecord();
+  const { record } = useLearning();
+  const { enrollments } = record;
+  const [filter, setFilter] = useState("All courses");
+  const visible = enrollments.filter(e => {
+    if (filter === "All courses") return true;
+    const done = isEnrollment(e) ? completedTopics(e, record.syllabi[e.courseId]) === record.syllabi[e.courseId]?.topics.length
+      : e.status === "completed";
+    return filter === "Completed" ? done : !done;
+  });
   return (
     <div className="course-library">
       <h1>My Courses</h1>
       {enrollments.length > 0 ? (
-        <ul className="library-grid" aria-label="Enrolled courses">
-          {enrollments.map((course) => <EnrolledCourse key={course.courseId} course={course} />)}
-        </ul>
+        <div>
+          <div className="library-filters" role="group" aria-label="Filter courses">
+            {["All courses", "In progress", "Completed"].map(label => <button key={label} aria-pressed={label === filter}
+              onClick={() => setFilter(label)}>{label}</button>)}
+          </div>
+          {visible.length ? <ul className="library-grid" aria-label="Enrolled courses">
+            {visible.map(e => isEnrollment(e) ? <EnrolledCourse key={e.courseId} entry={e} />
+              : <li className="enrolled-course" key={e.courseId}><h2>{e.skill}</h2><p>{courseStates[e.status]}</p>
+                <p>Earlier enrollment · target context unavailable</p></li>)}
+          </ul> : <p>No courses in this group.</p>}
+        </div>
       ) : (
         <section className="library-empty" aria-labelledby="library-empty-title">
           <LibraryIllustration />
