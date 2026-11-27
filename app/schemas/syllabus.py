@@ -1,6 +1,7 @@
 """Version 1 of the browser-cached learning contract."""
 import re
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
+from typing_extensions import Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
