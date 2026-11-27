@@ -230,3 +230,7 @@
 @media (prefers-reduced-motion: reduce) {
   .learning-action { transition: none; }
 }
+.enrolled-course { position: relative; }
+.enrolled-course .course-progress { width: 30px; height: 30px; right: 20px; top: 20px; color: var(--violet); }
+.enrolled-course .course-action { width: 100%; }
+.resume-content { overflow-wrap: anywhere; }

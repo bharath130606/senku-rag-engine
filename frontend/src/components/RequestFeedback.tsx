@@ -3,8 +3,8 @@ import { Icon } from "./Icon";
 
 const LONG_WAIT_SECONDS = 20;
 
-export function RequestFeedback({ startedAt }: { startedAt: number }) {
-  const [elapsed, setElapsed] = useState(0);
+export function RequestFeedback({ startedAt, subject = "analysis" }: { startedAt: number; subject?: "analysis" | "syllabus" }) {
+  const [elapsed, setElapsed] = useState(() => Math.floor((performance.now() - startedAt) / 1000));
   useEffect(() => {
     const timer = window.setInterval(() => {
       setElapsed(Math.floor((performance.now() - startedAt) / 1000));
@@ -24,7 +24,7 @@ export function RequestFeedback({ startedAt }: { startedAt: number }) {
       <p role="status">
         {elapsed >= LONG_WAIT_SECONDS
           ? "This request is taking longer than usual. Keep this page open while Arizon waits for the response."
-          : "Waiting for your analysis results."}
+          : `Waiting for your ${subject} results.`}
       </p>
     </div>
   );

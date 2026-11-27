@@ -1,5 +1,8 @@
-import { useId, useRef } from "react";
+import { useId } from "react";
 import type { AnalysisResponse, RoadmapItemResponse, TargetRoleResponse } from "../types/analysis";
+import { completedTopics, enrollmentFor } from "../learningStorage";
+import { useLearning } from "../useLearning";
+import { courseKey, offering } from "../types/syllabus";
 import { CourseArtwork } from "./CourseArtwork";
 import { Icon } from "./Icon";
 import { roleLabels } from "./roleLabels";
@@ -14,21 +17,30 @@ const targetLabel = (target: TargetRoleResponse) => `${roleLabels[target.family]
 const demandLabel = (item: RoadmapItemResponse) => `${item.demand_percentage.toFixed(2)}% demand`;
 const postingLabel = (item: RoadmapItemResponse) => `${item.job_demand} of ${item.total_postings} postings`;
 
-function ProgressRing() {
+export function ProgressRing({ completed, total }: { completed: number; total?: number }) {
+  const percent = total ? Math.round(100 * completed / total) : 0;
   return (
-    <svg className="course-progress" viewBox="0 0 24 24" role="img" aria-label="Not started">
-      <title>Not started</title>
-      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
+    <svg className="course-progress" viewBox="0 0 24 24"
+      role={total ? "progressbar" : "img"} aria-label={total ? "Course progress" : "Not started"}
+      aria-valuenow={total ? completed : undefined} aria-valuemax={total} aria-valuemin={total ? 0 : undefined}
+      aria-valuetext={total ? `${completed} of ${total} topics` : undefined}>
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" opacity=".45" strokeWidth="2.5" />
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.5" pathLength="100"
+        strokeDasharray={`${percent} 100`} transform="rotate(-90 12 12)" />
     </svg>
   );
 }
 
-function SyllabusStatus() {
-  return <span className="course-syllabus"><Icon name="evidence" /> Syllabus not generated</span>;
-}
-
 export function CourseCard({ item, target }: CourseProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { record, open, jobs } = useLearning();
+  const offer = offering(item, target);
+  const key = courseKey(offer.course);
+  const entry = enrollmentFor(record, key);
+  const syllabus = record.syllabi[key];
+  const total = syllabus?.topics.length;
+  const completed = entry ? completedTopics(entry, syllabus) : 0;
+  const job = jobs[key];
+  const action = !entry ? "Start learning" : completed === total ? "Review course" : "Resume learning";
   const titleId = useId();
   const variant = (item.sequence - 1) % 3;
 
@@ -37,39 +49,19 @@ export function CourseCard({ item, target }: CourseProps) {
       <div className={`course-cover course-theme-${variant}`}>
         <CourseArtwork variant={variant} />
         <span className="course-priority">{item.priority} priority</span>
-        <ProgressRing />
+        <ProgressRing completed={completed} total={total} />
       </div>
       <div className="course-body">
         <p className="course-target">{targetLabel(target)}</p>
         <h3 id={titleId}>{item.skill}</h3>
         <p className="course-demand"><Icon name="demand" /> {demandLabel(item)}</p>
         <p className="course-postings">{postingLabel(item)}</p>
-        <SyllabusStatus />
-        <button type="button" className="course-action"
-          aria-label={`Course preview for ${item.skill}`} aria-haspopup="dialog"
-          onClick={() => dialog.current?.showModal()}>
-          Course preview <Icon name="arrow" />
-        </button>
+        <span className="course-syllabus"><Icon name="evidence" />
+          {total ? `${completed} of ${total} topics complete` : job && "started" in job ? "Generating syllabus" : "Syllabus not generated"}
+        </span>
+        <button type="button" className="course-action" aria-label={`${action} · ${item.skill}`}
+          aria-haspopup="dialog" onClick={() => open(offer)}>{action} <Icon name="arrow" /></button>
       </div>
-      <dialog ref={dialog} className="course-dialog" aria-label={`${item.skill} course preview`}>
-        <div className="preview-top">
-          <span>Course preview</span>
-          <form method="dialog">
-            <button type="submit" className="preview-close" aria-label="Close preview" title="Close preview">
-              <Icon name="close" />
-            </button>
-          </form>
-        </div>
-        <h2>{item.skill}</h2>
-        <p className="preview-target">{targetLabel(target)}</p>
-        <dl className="preview-facts">
-          <div><dt>Market priority</dt><dd>{item.priority}</dd></div>
-          <div><dt>Market demand</dt><dd>{demandLabel(item)}</dd></div>
-          <div><dt>Supporting postings</dt><dd>{postingLabel(item)}</dd></div>
-        </dl>
-        <SyllabusStatus />
-        <p className="preview-note">Curriculum generation will be available in Phase 2.</p>
-      </dialog>
     </article>
   );
 }
