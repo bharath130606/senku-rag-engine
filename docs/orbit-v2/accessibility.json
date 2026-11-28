@@ -1,0 +1,102 @@
+[
+  {
+    "state": "home",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "home",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "analyzer",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "analyzer",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "generator",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "generator",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "library",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "library",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "workspace",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "workspace",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "tutor-welcome",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "tutor-welcome",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "tutor-conversation",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "tutor-conversation",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "roadmaps",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "roadmaps",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "practice",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "practice",
+    "width": 390,
+    "issues": []
+  },
+  {
+    "state": "assessments",
+    "width": 1920,
+    "issues": []
+  },
+  {
+    "state": "assessments",
+    "width": 390,
+    "issues": []
+  }
+]
