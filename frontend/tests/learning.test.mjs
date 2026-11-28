@@ -469,7 +469,10 @@ test("all destinations, deep-link recovery and browser history work without extr
     ["Home","Skill Analyzer","Course Generator","AI Tutor","My Courses","Role Roadmaps","Practice Arena Coming Soon","Assessments Coming Soon"]);
   await nav(page,"AI Tutor");
   assert.match(await page.getByRole("main").innerText(),/Local Ollama · Qwen 2.5 7B/);
-  assert.equal(await page.getByRole("textbox").count(),0);
+  const tutor = page.getByRole("region", { name: "Arizon AI Tutor" });
+  assert.equal(await tutor.getByRole("textbox", { name: "Your question" }).count(), 1);
+  assert.equal(await button(tutor, "Send").isDisabled(), true);
+  assert.match(await tutor.innerText(), /Availability unchecked/);
   await nav(page,"Skill Analyzer");
   await start(page); await ready(page);
   const d = workspace(page);

@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppShell, type Page } from "./components/AppShell";
 import { CourseWorkspace } from "./components/CourseWorkspace";
 import { CourseGenerator } from "./components/CourseGenerator";
-import { TutorPreview } from "./components/TutorPreview";
+import { TutorPanel } from "./components/TutorPanel";
+import { TutorProvider } from "./useTutor";
 import { useHash, readWorkspace } from "./learningRoute";
 import { LearningProvider, useLearning } from "./useLearning";
 import { courseKey, normalize, type RoadmapCourse } from "./types/syllabus";
@@ -216,7 +217,7 @@ function App() {
         </div>
       </div>
       {page === "generator" && <CourseGenerator />}
-      {page === "tutor" && <TutorPreview />}
+      {page === "tutor" && <TutorPanel />}
       {page === "courses" && <div hidden={inWorkspace}><MyCourses onDiscover={discover} /></div>}
       {inWorkspace && !entry && <section className="lesson-card"><h1>Course unavailable</h1><p>This course could not be found in this browser.</p><a className="text-link" href="#courses">Return to My Courses</a></section>}
       {page === "roadmaps" && <RoleRoadmaps analysis={analysis} onAnalyze={discover} />}
@@ -229,5 +230,5 @@ function App() {
 }
 
 export default function LearningApp() {
-  return <LearningProvider><App /></LearningProvider>;
+  return <LearningProvider><TutorProvider><App /></TutorProvider></LearningProvider>;
 }

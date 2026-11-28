@@ -2,7 +2,7 @@ import re
 
 import psycopg
 
-from app.config import DATABASE_URL
+from app.database_config import get_database_url
 
 
 def normalize_phrase(value: str) -> str:
@@ -59,7 +59,7 @@ def match_student_skills(current_skills: list[str]) -> dict:
 
     lookup_keys = [key for _, key in cleaned_skills]
 
-    with psycopg.connect(DATABASE_URL) as conn:
+    with psycopg.connect(get_database_url()) as conn:
         with conn.cursor() as cur:
             cur.execute(query, (lookup_keys,))
             rows = cur.fetchall()

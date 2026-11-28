@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.analysis_timing import analysis_timing, time_stage
 from app.learning_routes import router as learning_router
+from app.tutor_routes import router as tutor_router
 from app.schemas.student import StudentRequest
 from app.schemas.analysis import AnalysisResponse
 
@@ -29,6 +30,7 @@ app = FastAPI(
 )
 
 app.include_router(learning_router)
+app.include_router(tutor_router)
 
 app.add_middleware(
     CORSMiddleware,

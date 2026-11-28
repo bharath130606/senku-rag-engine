@@ -5,7 +5,7 @@ import { useLearning } from "../useLearning";
 import { RequestFeedback } from "./RequestFeedback";
 import { setWorkspaceHash, workspaceHash } from "../learningRoute";
 import { LessonVideo } from "./LessonVideo";
-import { TutorPreview } from "./TutorPreview";
+import { TutorPanel } from "./TutorPanel";
 import "../curriculum.css";
 
 function Checkpoint({ syllabus, entry }: { syllabus: Syllabus; entry: Enrollment }) {
@@ -144,7 +144,11 @@ export function CourseWorkspace({ entry, topicId, analysisBusy, profileTarget, o
               <section className="lesson-card cheat"><h2><span aria-hidden="true">ϟ</span> Quick Cheat Sheet</h2>
                 <ol>{topic.takeaways.map((s, i) => <li key={i}>{s}</li>)}</ol>
                 {!!topic.evidence_ids?.length && <p className="subnote">Market evidence · {topic.evidence_ids.join(", ")}</p>}</section></div>
-              <TutorPreview topic={topic.title} />
+              <TutorPanel context={{
+                course_id: key, course_title: titleOf(syllabus.course), course_origin: syllabus.course.origin,
+                topic_id: topic.id, topic_title: topic.title, learning_objective: topic.learning_objective,
+                takeaways: topic.takeaways,
+              }} />
               <div className="lesson-controls lesson-card">
                 <button className="secondary" disabled={topic.sequence === 1} onClick={() => select(syllabus.topics[topic.sequence - 2].id)}>← Previous Topic</button>
                 <label><input type="checkbox" checked={checkedIds.includes(topic.id)} onChange={e => mark(topic.id, e.target.checked)} /> Mark topic as completed</label>
