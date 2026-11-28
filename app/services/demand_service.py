@@ -1,6 +1,6 @@
 import psycopg
 
-from app.config import DATABASE_URL
+from app.database_config import get_database_url
 
 
 def get_skill_demand(
@@ -58,7 +58,7 @@ def get_skill_demand(
         LIMIT %s;
     """
 
-    with psycopg.connect(DATABASE_URL) as conn:
+    with psycopg.connect(get_database_url()) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 query,

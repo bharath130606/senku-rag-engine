@@ -10,7 +10,7 @@
 .orbit-banner .orbit-wordmark { font-size:1.5rem; }
 .orbit-banner h1 { font-size:clamp(1.45rem,3.3vw,3.6rem); line-height:1; margin-top:18px; letter-spacing:-.05em; }
 .orbit-banner h1 em { color:var(--lime); font-style:normal; }
-.section-head,.tutor-line,.lesson-controls,.video-links,.course-finish { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.section-head,.lesson-controls,.video-links,.course-finish { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 .section-head { justify-content:space-between; margin-bottom:12px; }
 .text-link,.video-links button,.video-links a { background:none; border:0; color:var(--violet); font-size:.9rem; font-weight:650; padding:6px 0; }
 .text-link:hover,.video-links a:hover,.video-links button:hover { text-decoration:underline; }
@@ -18,7 +18,7 @@
   background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card);
 }
 .resume-light { display:flex; align-items:center; gap:20px; padding:22px; }
-.resume-badge,.resume-play,.spark,.cheat h2 span { display:grid; place-items:center; flex:none; }
+.resume-badge,.resume-play,.cheat h2 span { display:grid; place-items:center; flex:none; }
 .resume-badge { width:52px; height:52px; background:var(--selected); color:var(--violet); border-radius:14px; }
 .resume-play { border:0; background:var(--lime); color:var(--deep-space); border-radius:50%; width:46px; height:46px; }
 .resume-detail { min-width:0; flex:1; overflow-wrap:anywhere; }
@@ -75,12 +75,11 @@ progress::-webkit-progress-value { background:var(--violet); border-radius:10px;
 .video-form input,.generator-form :is(input,textarea,select) { min-width:0; border:1px solid #cec7de; border-radius:8px; background:white; color:var(--ink); padding:10px; }
 .video-form input { width:100%; }.video-links { gap:0 16px; }.video-links :is(button,a) { font-size:.78rem; }
 .subnote { display:flex; align-items:center; gap:5px; margin-top:8px; }.subnote .icon { width:14px; }
-.cheat h2,.tutor-line { display:flex; align-items:center; gap:9px; font-size:1.1rem; }
-.cheat h2 span,.spark { width:32px; height:32px; border-radius:9px; background:var(--lime); color:var(--deep-space); font-size:1.35rem; }
+.cheat h2 { display:flex; align-items:center; gap:9px; font-size:1.1rem; }
+.cheat h2 span { width:32px; height:32px; border-radius:9px; background:var(--lime); color:var(--deep-space); font-size:1.35rem; }
 .cheat ol { list-style:none; counter-reset:takeaway; padding:0; margin:15px 0 0; display:grid; gap:8px; }
 .cheat li { counter-increment:takeaway; display:flex; align-items:baseline; gap:10px; padding:12px; border-radius:10px; background:#f5f3fb; font-size:.9rem; }
 .cheat li::before { content:counter(takeaway); background:#e6deff; color:var(--violet); border-radius:50%; min-width:24px; text-align:center; font-weight:700; }
-.spark { background:var(--selected); color:var(--violet); }.tutor-preview p { margin-top:7px; font-size:.85rem; }
 .lesson-controls,.course-finish { justify-content:space-between; }.lesson-controls label { display:flex; align-items:center; min-height:44px; gap:8px; font-size:.85rem; }.lesson-controls input { width:18px; height:18px; accent-color:var(--violet); }
 .course-finish p { font-size:.83rem; }.generator header p { margin-top:6px; }.generator-grid { align-items:start; }.generator-form { display:grid; gap:8px; }.generator-form label:not(:first-child) { margin-top:12px; }.generator-form textarea { resize:vertical; font:inherit; }.generator-form .study-button { justify-self:start; margin-top:8px; }
 .generated-courses article > * + * { margin-top:9px; }.candidate { display:block; padding:8px; margin-top:5px; background:var(--selected); color:var(--ink); border:0; border-radius:8px; text-align:left; }
