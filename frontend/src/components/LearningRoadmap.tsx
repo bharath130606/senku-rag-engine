@@ -60,7 +60,7 @@ export function CourseCard({ item, target }: CourseProps) {
           {total ? `${completed} of ${total} topics complete` : job && "started" in job ? "Generating syllabus" : "Syllabus not generated"}
         </span>
         <button type="button" className="course-action" aria-label={`${action} · ${item.skill}`}
-          aria-haspopup="dialog" onClick={() => open(offer)}>{action} <Icon name="arrow" /></button>
+          onClick={() => open(offer)}>{action} <Icon name="arrow" /></button>
       </div>
     </article>
   );

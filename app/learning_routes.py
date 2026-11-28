@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 
+from app.services.custom_syllabus import CustomRequest, CustomSyllabus, generate_custom
+from app.services.video_discovery import discover
 from app.schemas.syllabus import Syllabus, SyllabusRequest
 from app.services.syllabus_service import SyllabusError, generate_syllabus
 
@@ -30,7 +32,8 @@ class LearningRoute(APIRoute):
             try:
                 return await handler(Request(request.scope, receive))
             except RequestValidationError:
-                raise HTTPException(422, {"code": "invalid_request", "message": "Invalid skill or target context."}) from None
+                message = "Invalid skill or target context." if request.url.path.endswith("/syllabus") else "Invalid learning request."
+                raise HTTPException(422, {"code": "invalid_request", "message": message}) from None
 
         return validated
 
@@ -46,3 +49,24 @@ def syllabus(request: SyllabusRequest):
         raise HTTPException(exc.status, {"code": exc.code, "message": str(exc)}) from None
     except Exception:
         raise HTTPException(500, {"code": "internal_error", "message": "Syllabus generation is unavailable."}) from None
+
+
+@router.post("/custom-syllabus", response_model=CustomSyllabus)
+def custom_syllabus(request: CustomRequest):
+    try:
+        return generate_custom(request)
+    except SyllabusError as exc:
+        raise HTTPException(exc.status, {"code": exc.code, "message": str(exc)}) from None
+    except Exception:
+        raise HTTPException(500, {"code": "internal_error", "message": "Course generation is unavailable."}) from None
+
+
+@router.get("/videos")
+def videos(q: str):
+    query = q.strip()
+    if not 1 <= len(query) <= 240:
+        raise HTTPException(422, {"code": "invalid_query", "message": "Enter 1 to 240 search characters."})
+    try:
+        return discover(query)
+    except SyllabusError as exc:
+        raise HTTPException(exc.status, {"code": exc.code, "message": str(exc)}) from None

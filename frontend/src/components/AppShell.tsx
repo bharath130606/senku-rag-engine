@@ -3,10 +3,13 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import { Brand } from "./Brand";
 import "../shell.css";
 
-export type Page = "home" | "courses" | "roadmaps" | "practice" | "assessments";
+export type Page = "home" | "analyzer" | "generator" | "tutor" | "courses" | "roadmaps" | "practice" | "assessments";
 
 const destinations: { id: Page; name: string; upcoming?: boolean }[] = [
   { id: "home", name: "Home" },
+  { id: "analyzer", name: "Skill Analyzer" },
+  { id: "generator", name: "Course Generator" },
+  { id: "tutor", name: "AI Tutor" },
   { id: "courses", name: "My Courses" },
   { id: "roadmaps", name: "Role Roadmaps" },
   { id: "practice", name: "Practice Arena", upcoming: true },
@@ -14,6 +17,9 @@ const destinations: { id: Page; name: string; upcoming?: boolean }[] = [
 ];
 const paths = {
   home: "m3 10 9-7 9 7M5.5 9v11h5v-6h3v6h5V9",
+  analyzer: "M4 19v-6m5 6V8m5 11V4m5 15v-9",
+  generator: "m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5m-18 4 9 5 9-5",
+  tutor: "M4 4h16v13H9l-5 4V4Zm4 6h1m3 0h1m3 0h1",
   courses: "M3 5.5q5.3-2 9 1 3.7-3 9-1V19q-5.3-2-9 1-3.7-3-9-1V5.5Zm9 1V20",
   roadmaps: "M6 7v9m1-4h8a3 3 0 0 0 3-3V7M8 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM20 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
   practice: "m8.5 7-5 5 5 5m7-10 5 5-5 5M13.8 5l-3.6 14",
@@ -115,10 +121,11 @@ function containTab(event: KeyboardEvent<HTMLDialogElement>) {
   }
 }
 
-export function AppShell({ page, onNavigate, children }: {
+export function AppShell({ page, onNavigate, children, learning = false }: {
   page: Page;
   onNavigate: Navigate;
   children: ReactNode;
+  learning?: boolean;
 }) {
   const wide = useSyncExternalStore(observeWide, readWide);
   const [desktopRail, setDesktopRail] = useState(readDesktopRail);
@@ -128,7 +135,8 @@ export function AppShell({ page, onNavigate, children }: {
   const opener = useRef<HTMLButtonElement>(null);
   const closer = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
-  const rail = wide ? desktopRail : tabletRail;
+  const [workspaceRail, setWorkspaceRail] = useState(true);
+  const rail = learning ? workspaceRail : wide ? desktopRail : tabletRail;
 
   useEffect(() => {
     const query = window.matchMedia("(min-width: 768px)");
@@ -143,6 +151,7 @@ export function AppShell({ page, onNavigate, children }: {
   }, []);
 
   function toggleRail() {
+    if (learning) { setWorkspaceRail(!rail); return; }
     if (wide) {
       setDesktopRail(!rail);
       try { localStorage.setItem(sidebarKey, rail ? "expanded" : "collapsed"); }

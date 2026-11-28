@@ -93,8 +93,8 @@
   color: var(--lime);
 }
 .orbit-link[aria-current="page"] small { color: var(--panel); }
-.orbit-link:nth-child(4) { margin-top: var(--space-4); }
-.orbit-link:nth-child(4)::before {
+.orbit-link:nth-child(7) { margin-top: var(--space-4); }
+.orbit-link:nth-child(7)::before {
   content: "";
   position: absolute;
   inset: calc(-1 * var(--space-3)) var(--space-3) auto;

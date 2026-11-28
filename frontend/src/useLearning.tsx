@@ -1,22 +1,22 @@
+import { flushSync } from "react-dom";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { LearningStore, enroll, enrollmentFor, withOriginLock, LEARNING_KEY } from "./learningStorage";
+import { LearningStore, enroll, nextTopic, enrollmentFor, withOriginLock, LEARNING_KEY } from "./learningStorage";
 import { fetchSyllabus, SyllabusRequestError } from "./services/syllabusService";
 import { courseKey, type Offering } from "./types/syllabus";
+
+import { setWorkspaceHash, workspaceHash } from "./learningRoute";
 
 type Job = { started: number } | { error: string };
 function useEngine() {
   const [store] = useState(() => new LearningStore());
   const { record, temporary } = useSyncExternalStore(store.subscribe, store.get);
-  const [selected, setSelected] = useState<Offering | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const requests = useRef(new Map<string, AbortController>());
   useEffect(() => {
-    const closeOnNavigation = () => setSelected(null);
-    window.addEventListener("hashchange", closeOnNavigation);
     window.addEventListener("storage", store.sync);
     const pending = requests.current;
     return () => {
-      window.removeEventListener("hashchange", closeOnNavigation);
       window.removeEventListener("storage", store.sync);
       for (const controller of pending.values()) controller.abort();
       pending.clear();
@@ -54,13 +54,25 @@ function useEngine() {
       if (requests.current.get(key) === controller) requests.current.delete(key);
     }
   }
-  function open(offer: Offering) {
+  async function open(offer: Offering) {
     const key = courseKey(offer.course);
-    setSelected(offer);
-    void store.change(r => { const e = enroll(r, offer); e.lastStudiedAt = new Date().toISOString(); });
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    await store.change(r => { enroll(r, offer).lastStudiedAt = new Date().toISOString(); });
+    const state = store.get().record;
+    const syllabus = state.syllabi[key];
+    const entry = enrollmentFor(state, key);
+    const topic = entry && syllabus ? nextTopic(entry, syllabus).id : undefined;
+    setWorkspaceHash(workspaceHash(key, topic));
     if (!jobs[key]) void generate(offer);
   }
-  return { store, record, temporary, selected, jobs, open, close: () => setSelected(null), generate };
+  function close() {
+    const from = history.state?.from || "#courses";
+    history.pushState(null, "", from);
+    flushSync(() => window.dispatchEvent(new Event("hashchange")));
+    if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+    else document.getElementById("dashboard")?.focus({ preventScroll: true });
+  }
+  return { store, record, temporary, jobs, open, close, generate };
 }
 
 const Context = createContext<ReturnType<typeof useEngine> | null>(null);
