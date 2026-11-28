@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppShell, type Page } from "./components/AppShell";
-import { CurriculumDrawer } from "./components/CurriculumDrawer";
+import { CourseWorkspace } from "./components/CourseWorkspace";
+import { CourseGenerator } from "./components/CourseGenerator";
+import { TutorPreview } from "./components/TutorPreview";
+import { useHash, readWorkspace } from "./learningRoute";
 import { LearningProvider, useLearning } from "./useLearning";
-import { courseKey, normalize, type Course } from "./types/syllabus";
+import { courseKey, normalize, type RoadmapCourse } from "./types/syllabus";
 import { completedTopics, enrollmentFor } from "./learningStorage";
 import { roleLabels } from "./components/roleLabels";
 import { SkillProfile, type ProfileDraft } from "./components/SkillProfile";
@@ -16,6 +19,7 @@ import { Icon } from "./components/Icon";
 import { AnalysisRequestError, analyzeStudent } from "./services/analysisService";
 import type { AnalysisRequest, AnalysisResponse } from "./types/analysis";
 import "./App.css";
+import "./workspace.css";
 
 type RequestState =
   | { kind: "idle" }
@@ -23,8 +27,11 @@ type RequestState =
   | { kind: "complete"; analysis: AnalysisResponse }
   | { kind: "failed"; message: string };
 
-function currentPage(): Page {
-  switch (window.location.hash) {
+function currentPage(hash: string): Page {
+  switch (hash) {
+    case "#analyzer": return "analyzer";
+    case "#generator": return "generator";
+    case "#tutor": return "tutor";
     case "#courses": return "courses";
     case "#roadmaps": return "roadmaps";
     case "#practice": return "practice";
@@ -61,21 +68,20 @@ function App() {
     return { skills, skillInput: "", role: "AI_ML", seniority: "Associate" };
   });
   const claiming = useRef(false);
-  const [page, setPage] = useState<Page>(currentPage);
+  const hash = useHash();
+  const inWorkspace = hash.startsWith("#/learn/");
+  const route = readWorkspace(hash);
+  const entry = route && enrollmentFor(learning.record, route.key);
+  const page = inWorkspace ? "courses" : currentPage(hash);
   const [state, setState] = useState<RequestState>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
   const focusAnalyzer = useRef(false);
   useEffect(() => () => active.current?.abort(), []);
 
-  useEffect(() => {
-    const syncPage = () => setPage(currentPage());
-    window.addEventListener("hashchange", syncPage);
-    return () => window.removeEventListener("hashchange", syncPage);
-  }, []);
-
   function navigate(next: Page) {
     window.location.hash = next;
-    setPage(next);
+    window.dispatchEvent(new Event("hashchange"));
+
     const main = document.getElementById("dashboard");
     if (main?.contains(document.activeElement)) main.focus({ preventScroll: true });
   }
@@ -88,16 +94,16 @@ function App() {
   }
 
   function discover() {
-    if (page === "home") {
+    if (page === "analyzer") {
       focusProfile();
     } else {
       focusAnalyzer.current = true;
-      navigate("home");
+      navigate("analyzer");
     }
   }
 
   useLayoutEffect(() => {
-    if (page === "home" && focusAnalyzer.current) {
+    if (page === "analyzer" && focusAnalyzer.current) {
       focusAnalyzer.current = false;
       focusProfile();
     } else if (!["#profile", "#results", "#market", "#roadmap"].includes(window.location.hash)) {
@@ -126,7 +132,7 @@ function App() {
     }
   }
 
-  async function claim(course: Course) {
+  async function claim(course: RoadmapCourse) {
     if (claiming.current || active.current) return;
     claiming.current = true;
     try {
@@ -135,7 +141,7 @@ function App() {
       await learning.store.change(r => {
         const entry = enrollmentFor(r, key);
         const syllabus = r.syllabi[key];
-        if (!entry || !syllabus || r.claims[key] || completedTopics(entry, syllabus) !== syllabus.topics.length) return;
+        if (!entry || !syllabus || syllabus.course.origin !== "roadmap" || r.claims[key] || completedTopics(entry, syllabus) !== syllabus.topics.length) return;
         r.claims[key] = { course: syllabus.course, claimedAt: new Date().toISOString() };
         skill = syllabus.course.skill_name;
       });
@@ -145,8 +151,7 @@ function App() {
         if (candidate && !skills.some(s => normalize(s) === normalize(candidate))) skills.push(candidate);
       }
       setProfile(prev => ({ ...prev, skills, skillInput: "" }));
-      learning.close();
-      navigate("home");
+      navigate("analyzer");
       requestAnimationFrame(focusProfile);
       await analyze({ current_skills: skills, target_role_family: profile.role, target_seniority: profile.seniority });
     } finally {
@@ -168,18 +173,17 @@ function App() {
   }[state.kind];
 
   return (
-    <AppShell page={page} onNavigate={navigate}>
+    <AppShell page={page} onNavigate={navigate} learning={inWorkspace}>
       {learning.temporary && <p className="storage-warning">Browser storage is unavailable or incompatible. Learning changes are available in this session only.</p>}
-      {/* Keeping the Home view mounted preserves form drafts and the active request timer. */}
-      <div className="home-page" hidden={page !== "home"}>
+      {page === "home" && <LearningOverview onDiscover={discover} onOpenCourses={() => navigate("courses")} />}
+      {/* Keep the analyzer draft and elapsed timer alive across navigation. */}
+      <div className="home-page" hidden={page !== "analyzer"}>
         <header className="home-heading">
           <div>
-            <p className="home-eyebrow">Your personal learning space</p>
-            <h1>Your learning universe.</h1>
+            <h1>Skill Analyzer</h1>
           </div>
           <span className={`home-status home-status-${state.kind}`} role="status">{status}</span>
         </header>
-        <LearningOverview onDiscover={discover} onOpenCourses={() => navigate("courses")} />
         <SkillProfile
           profile={profile}
           update={changes => setProfile(prev => ({ ...prev, ...changes }))}
@@ -193,7 +197,7 @@ function App() {
           {state.kind === "pending" && <RequestFeedback startedAt={state.startedAt} />}
           {state.kind === "failed" && <p className="request-error" role="alert">{state.message}</p>}
         </SkillProfile>
-        {page === "home" && <div className="home-results" id="results" aria-busy={state.kind === "pending"}>
+        <div className="home-results" id="results" aria-busy={state.kind === "pending"}>
           {state.kind === "pending" ? <ResultsSkeleton /> : (
             <>
               <MarketOverview analysis={analysis} missingCount={missing.length} />
@@ -209,12 +213,15 @@ function App() {
               )}
             </>
           )}
-        </div>}
+        </div>
       </div>
-      {page === "courses" && <MyCourses onDiscover={discover} />}
+      {page === "generator" && <CourseGenerator />}
+      {page === "tutor" && <TutorPreview />}
+      {page === "courses" && <div hidden={inWorkspace}><MyCourses onDiscover={discover} /></div>}
+      {inWorkspace && !entry && <section className="lesson-card"><h1>Course unavailable</h1><p>This course could not be found in this browser.</p><a className="text-link" href="#courses">Return to My Courses</a></section>}
       {page === "roadmaps" && <RoleRoadmaps analysis={analysis} onAnalyze={discover} />}
       {(page === "practice" || page === "assessments") && <ComingSoon page={page} onDiscover={discover} />}
-      {learning.selected && <CurriculumDrawer key={courseKey(learning.selected.course)} offer={learning.selected}
+      {route && entry && <CourseWorkspace key={entry.courseId} entry={entry} topicId={route.topic}
         analysisBusy={state.kind === "pending"} profileTarget={`${roleLabels[profile.role]} · ${profile.seniority}`}
         onClaim={course => void claim(course)} />}
     </AppShell>

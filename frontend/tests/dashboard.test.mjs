@@ -31,7 +31,7 @@ async function capture(surface, name) {
   await surface.screenshot({ path, animations: "disabled" });
 }
 
-async function openPage(t, respond, { path = "", seed, external = [], ...options } = {}) {
+async function openPage(t, respond, { path = "#analyzer", seed, external = [], ...options } = {}) {
   const page = await browser.newPage({ serviceWorkers: "block", viewport: desktop, ...options });
   if (seed) await page.addInitScript(seed.fn, seed.arg);
   t.after(() => page.close());
@@ -44,7 +44,7 @@ async function openPage(t, respond, { path = "", seed, external = [], ...options
   await page.route("**/api/v1/learning/syllabus", route =>
     route.fulfill({ json: syllabusFor(route.request().postDataJSON()) }));
   await page.goto(new URL(path, baseUrl).href);
-  await page.getByRole("button", { name: "Analyze skills" }).waitFor();
+  if (!page.url().includes("#home")) await page.getByRole("button", { name: "Analyze skills" }).waitFor();
   return page;
 }
 
@@ -97,7 +97,7 @@ test("shows the submitted cohort, API metrics, ordered roadmap and grounded evid
   assert.match(await resultPanel(page, "Market overview").innerText(), /AI \/ Machine Learning · Associate/);
   await navigate(page, "Role Roadmaps");
   assert.match(await page.getByRole("main").innerText(), /AI \/ Machine Learning · Associate/);
-  await navigate(page, "Home");
+  await navigate(page, "Skill Analyzer");
   assert.equal(await page.getByLabel("Target role family").inputValue(), "DATA");
   assert.equal(await page.getByLabel("Target seniority").inputValue(), "Mid senior");
 });
@@ -246,7 +246,7 @@ for (const failure of ["network", "server"]) {
 test("unmount clears the active timer and aborts the request", async (t) => {
   const pending = Promise.withResolvers();
   const page = await openPage(t, (route) => pending.resolve(route), {
-    path: "/tests/fixtures/unmount.html",
+    path: "/tests/fixtures/unmount.html#analyzer",
   });
   await trackIntervals(page);
   await page.evaluate(() => {
@@ -317,7 +317,7 @@ test("Arizon renders offline-safe brand assets and all supported analyzer option
   const icon = await page.request.get(url.href);
   assert.ok(icon.ok());
   assert.match(await icon.text(), /<svg\b/);
-  await page.getByRole("heading", { level: 1, name: /Your learning universe/i }).waitFor();
+  await page.getByRole("heading", { level: 1, name: /Skill Analyzer/i }).waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /SENKU/i);
   assert.deepEqual(
     (await page.getByLabel("Target role family").locator("option").evaluateAll(
@@ -338,13 +338,14 @@ test("a new learner sees zero activity and no enrollments through analysis and n
     calls++;
     return mockedResponse(route);
   });
+  await navigate(page, "Home");
   const tracker = resultPanel(page, "Learning consistency");
   const hero = resultPanel(page, "Resume learning");
   assert.match(await tracker.innerText(), /\b0 days\b/i);
   assert.match(await tracker.innerText(), /0 active days/i);
   assert.equal(await tracker.locator(".activity-day").count(), 56);
   assert.equal(await tracker.locator(".activity-day.is-active").count(), 0);
-  await hero.getByRole("button", { name: "Discover skills" }).click();
+  await hero.getByRole("button", { name: /Explore Skill Analyzer/ }).click();
   const input = page.getByRole("textbox", { name: "Current skills" });
   await input.fill("Rust");
   await input.press("Enter");
@@ -368,8 +369,9 @@ test("a new learner sees zero activity and no enrollments through analysis and n
     await page.getByRole("heading", { name: destination, exact: true }).waitFor();
     assert.match(await page.getByRole("main").innerText(), /coming soon/i);
   }
-  await navigate(page, "Home");
+  await navigate(page, "Skill Analyzer");
   assert.ok(await page.getByRole("heading", { name: "Why SQL?" }).isVisible());
+  await navigate(page, "Home");
   assert.equal(await tracker.locator(".activity-day.is-active").count(), 0);
   assert.match(await tracker.innerText(), /0 active days/i);
   assert.equal(calls, 1);
@@ -402,13 +404,13 @@ test("course workspaces and the roadmap retain canonical identity, server order,
   }
   const opener = cards.first().getByRole("button", { name: `Start learning · ${items[0].skill}` });
   await opener.click();
-  const dialog = page.getByRole("dialog", { name: `${items[0].skill} learning workspace` });
+  const dialog = page.getByRole("region", { name: `${items[0].skill} learning workspace` });
   await dialog.waitFor();
   const preview = await dialog.innerText();
   assert.ok(preview.includes(items[0].priority));
   assert.ok(preview.includes(`${items[0].demand_percentage.toFixed(2)}%`));
   await dialog.getByRole("heading", { name: "Course curriculum" }).waitFor();
-  assert.match(await dialog.innerText(), /0 \/ 10 topics/);
+  assert.match(await dialog.innerText(), /0 of 10 topics/);
   assert.equal(await dialog.getByRole("button", { name: /^(Start|Resume|Enroll)/i }).count(), 0);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
@@ -441,7 +443,7 @@ test("the desktop rail expands, persists, and navigates with accessible icons", 
   await navigate(page, "My Courses");
   await page.getByRole("heading", { level: 1, name: "My Courses" }).waitFor();
   assert.equal(await nav.getByRole("link", { name: "My Courses" }).getAttribute("aria-current"), "page");
-  await navigate(page, "Home");
+  await navigate(page, "Skill Analyzer");
   await analyze(page);
   await page.getByRole("heading", { name: "Why SQL?" }).waitFor();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
@@ -490,13 +492,13 @@ test("navigating during one pending request preserves the timer and the eventual
   await page.getByRole("timer").waitFor();
   await navigate(page, "My Courses");
   await page.getByRole("heading", { name: "No enrolled courses yet" }).waitFor();
-  await navigate(page, "Home");
+  await navigate(page, "Skill Analyzer");
   await page.getByRole("timer").waitFor();
   assert.ok(await page.getByRole("button", { name: "Analyzing profile…" }).isDisabled());
   await navigate(page, "Role Roadmaps");
   await route.fulfill({ json: generated });
   await page.getByRole("list", { name: "Learning pathway" }).getByRole("heading", { name: "SQL" }).waitFor();
-  await navigate(page, "Home");
+  await navigate(page, "Skill Analyzer");
   await page.getByRole("heading", { name: "Why SQL?" }).waitFor();
   assert.equal(await page.getByRole("timer").count(), 0);
   assert.equal(calls, 1);
@@ -513,6 +515,7 @@ for (const stored of ["invalid JSON", '{"version":17,"enrollments":["future form
         arg: [learningKey, stored],
       },
     });
+    await navigate(page, "Home");
     assert.match(await resultPanel(page, "Learning consistency").innerText(), /0 active days/i);
     await navigate(page, "My Courses");
     await page.getByRole("heading", { name: "No enrolled courses yet" }).waitFor();
@@ -544,6 +547,7 @@ test("compatible local records count distinct learning days and display only rec
       arg: learningKey,
     },
   });
+  await navigate(page, "Home");
   const tracker = resultPanel(page, "Learning consistency");
   assert.match(await tracker.innerText(), /2 days/i);
   assert.match(await tracker.innerText(), /2 active days/i);
@@ -562,6 +566,7 @@ test("the dashboard stays usable when browser-local storage is inaccessible", as
       }),
     },
   });
+  await navigate(page, "Home");
   assert.match(await resultPanel(page, "Learning consistency").innerText(), /0 active days/i);
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await navigate(page, "My Courses");

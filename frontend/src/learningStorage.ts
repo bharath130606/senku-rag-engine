@@ -1,7 +1,10 @@
-import { courseKey, integer, object, text, validCourse, validMarket, validSyllabus,
-  type Course, type Offering, type Syllabus } from "./types/syllabus";
+import { courseKey, integer, object, text, validCourse, validMarket, validSyllabus, roadmapPayload,
+  type RoadmapCourse, type Offering, type Syllabus } from "./types/syllabus";
 
-export const LEARNING_KEY = "arizon.learning.v1";
+export const LEARNING_KEY = "arizon.learning.v2";
+const originalKey = "arizon.learning.v1";
+export const videoIdValid = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{11}$/.test(id);
+export type VideoSelection = { videoId: string; source: "manual" | "youtube_api"; selectedAt: string };
 export type LearningActivity = {
   date: string; kind: "topic_completed" | "checkpoint_submitted"; credit?: string;
 };
@@ -9,14 +12,14 @@ export type LegacyEnrollment = { courseId: string; skill: string; status: "enrol
 export type Attempt = { answers: number[]; score: number; submittedAt: string };
 export type Enrollment = Offering & {
   courseId: string; enrolledAt: string; lastStudiedAt: string;
-  completed: string[]; lastTopic: string | null; checkpoint: Attempt | null;
+  finishedAt?: string; completed: string[]; lastTopic: string | null; checkpoint: Attempt | null;
 };
-export type Claim = { course: Course; claimedAt: string };
+export type Claim = { course: RoadmapCourse; claimedAt: string };
 export type LearningRecord = {
-  version: 1; activity: LearningActivity[]; enrollments: (Enrollment | LegacyEnrollment)[];
+  version: 2; lessonVideos: Record<string, VideoSelection>; activity: LearningActivity[]; enrollments: (Enrollment | LegacyEnrollment)[];
   syllabi: Record<string, Syllabus>; claims: Record<string, Claim>;
 };
-const empty = (): LearningRecord => ({ version: 1, activity: [], enrollments: [], syllabi: {}, claims: {} });
+const empty = (): LearningRecord => ({ version: 2, lessonVideos: {}, activity: [], enrollments: [], syllabi: {}, claims: {} });
 const dayMs = 86_400_000;
 export const isEnrollment = (e: Enrollment | LegacyEnrollment): e is Enrollment => "course" in e;
 export const enrollmentFor = (r: LearningRecord, key: string) => r.enrollments.filter(isEnrollment).find(e => e.courseId === key);
@@ -36,7 +39,7 @@ function validActivity(v: unknown): v is LearningActivity {
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === v.date;
 }
 function parseEnrollment(v: unknown, syllabi: Record<string, Syllabus>): Enrollment | LegacyEnrollment | null {
-  if (!object(v) || !text(v.courseId, 1024)) return null;
+  if (!object(v) || !text(v.courseId, 4096)) return null;
   if (!validCourse(v.course)) {
     if (!("course" in v) && text(v.skill, 120) && (v.status === "enrolled" || v.status === "in_progress" || v.status === "completed"))
       return { courseId: v.courseId, skill: v.skill, status: v.status };
@@ -49,31 +52,70 @@ function parseEnrollment(v: unknown, syllabi: Record<string, Syllabus>): Enrollm
     && quiz.answers.every(a => integer(a, 0, 3)) && timestamp(quiz.submittedAt)
     ? { answers: quiz.answers, submittedAt: quiz.submittedAt,
         score: quiz.answers.filter((a, i) => a === syllabus.checkpoint_quiz[i].correct_option_index).length } : null;
-  return { courseId: v.courseId, course: v.course, market: validMarket(v.market) ? v.market : undefined,
+  return { courseId: v.courseId, course: v.course, market: v.course.origin === "roadmap" && validMarket(v.market) ? v.market : undefined,
+    finishedAt: v.course.origin === "custom" && timestamp(v.finishedAt) ? v.finishedAt : undefined,
     enrolledAt: v.enrolledAt, lastStudiedAt: timestamp(v.lastStudiedAt) ? v.lastStudiedAt : v.enrolledAt,
     completed: Array.isArray(v.completed) ? [...new Set(v.completed.filter((id): id is string => text(id, 48)))] : [],
     lastTopic: text(v.lastTopic, 48) ? v.lastTopic : null, checkpoint };
 }
 
-function decode(raw: string | null): LearningRecord {
-  if (raw === null) return empty();
+function decode(raw: string, legacy = false): LearningRecord {
   const v: unknown = JSON.parse(raw);
-  if (!object(v) || v.version !== 1) throw new Error("Unrecognized learning storage");
+  if (!object(v) || v.version !== (legacy ? 1 : 2)) throw new Error("Unrecognized learning storage");
+  if (!legacy && (!Array.isArray(v.enrollments) || !Array.isArray(v.activity) || !object(v.syllabi)
+    || !object(v.claims) || !object(v.lessonVideos))) throw new Error("Incomplete learning storage");
   const record = empty();
+  const keyMap = new Map<string, string>();
+  function adapt(raw: unknown, key: string) {
+    if (!legacy) return raw;
+    const item = roadmapPayload(raw);
+    if (!item || !validCourse(item.course) || item.course.origin !== "roadmap") return null;
+    const c = item.course;
+    if (JSON.stringify([1, c.skill_key, c.target_role_family, c.target_seniority]) !== key) return null;
+    keyMap.set(key, courseKey(c));
+    return item;
+  }
   if (object(v.syllabi)) for (const [key, s] of Object.entries(v.syllabi)) {
-    if (validSyllabus(s, key)) record.syllabi[key] = s;
+    const item = adapt(s, key);
+    const id = keyMap.get(key) ?? key;
+    if (validSyllabus(item, id)) record.syllabi[id] = item;
   }
   if (object(v.claims)) for (const [key, c] of Object.entries(v.claims)) {
-    if (object(c) && validCourse(c.course) && key === courseKey(c.course) && timestamp(c.claimedAt))
-      record.claims[key] = { course: c.course, claimedAt: c.claimedAt };
+    const item = adapt(c, key);
+    const id = keyMap.get(key) ?? key;
+    if (object(item) && validCourse(item.course) && item.course.origin === "roadmap" && id === courseKey(item.course) && timestamp(item.claimedAt))
+      record.claims[id] = { course: item.course, claimedAt: item.claimedAt };
   }
   const entries = new Map<string, Enrollment | LegacyEnrollment>();
   if (Array.isArray(v.enrollments)) for (const row of v.enrollments) {
-    const entry = parseEnrollment(row, record.syllabi);
+    let value = row;
+    if (legacy && object(row) && typeof row.courseId === "string" && "course" in row) {
+      const item = adapt(row, row.courseId);
+      value = object(item) ? { ...item, courseId: keyMap.get(row.courseId) } : null;
+    }
+    const entry = parseEnrollment(value, record.syllabi);
     if (entry) entries.set(entry.courseId, entry);
   }
   record.enrollments = [...entries.values()];
   record.activity = Array.isArray(v.activity) ? v.activity.filter(validActivity) : [];
+  if (legacy) for (const event of record.activity) {
+    if (!event.credit) continue;
+    try {
+      const parts = JSON.parse(event.credit);
+      if (Array.isArray(parts) && parts.length === 3 && keyMap.has(parts[0])) {
+        event.credit = JSON.stringify([keyMap.get(parts[0]), parts[1], parts[2]]);
+      }
+    } catch { /* Unkeyed historical activity still counts on its original date. */ }
+  }
+  if (!legacy && object(v.lessonVideos)) for (const [key, selection] of Object.entries(v.lessonVideos)) {
+    if (!object(selection) || !videoIdValid(selection.videoId) || !timestamp(selection.selectedAt)
+      || (selection.source !== "manual" && selection.source !== "youtube_api")) continue;
+    try {
+      const pair = JSON.parse(key);
+      if (Array.isArray(pair) && pair.length === 2 && record.syllabi[pair[0]]?.topics.some(t => t.id === pair[1]))
+        record.lessonVideos[key] = { videoId: selection.videoId, source: selection.source, selectedAt: selection.selectedAt };
+    } catch { /* Ignore an invalid selection independently of course progress. */ }
+  }
   return record;
 }
 
@@ -93,9 +135,39 @@ type Snapshot = { record: LearningRecord; temporary: boolean };
 export class LearningStore {
   private listeners = new Set<() => void>();
   private snapshot: Snapshot;
+  private initialized: Promise<void> = Promise.resolve();
   constructor() {
-    try { this.snapshot = { record: decode(localStorage.getItem(LEARNING_KEY)), temporary: false }; }
-    catch { this.snapshot = { record: empty(), temporary: true }; }
+    let record = empty();
+    try {
+      const current = localStorage.getItem(LEARNING_KEY);
+      let futureVersion = false;
+      if (current !== null) {
+        try { this.snapshot = { record: decode(current), temporary: false }; return; }
+        catch {
+          try { futureVersion = JSON.parse(current)?.version > 2; }
+          catch { /* A malformed v2 may be recovered from the v1 snapshot. */ }
+        }
+      }
+      const old = localStorage.getItem(originalKey);
+      if (old === null && current !== null) throw new Error("Unrecoverable storage");
+      if (old !== null) record = decode(old, true);
+      this.snapshot = { record, temporary: futureVersion };
+      if (futureVersion) return;
+      this.initialized = withOriginLock(LEARNING_KEY, () => {
+        // A second tab may have migrated and studied while this tab waited.
+        const latest = localStorage.getItem(LEARNING_KEY);
+        if (latest !== current && latest !== null) {
+          this.publish(decode(latest), false);
+          return;
+        }
+        const candidate = JSON.stringify(record);
+        decode(candidate);
+        localStorage.setItem(LEARNING_KEY, candidate);
+        const stored = localStorage.getItem(LEARNING_KEY);
+        if (stored !== candidate) throw new Error("Migration could not be confirmed");
+        this.publish(decode(stored), false);
+      }).catch(() => this.publish(record, true));
+    } catch { this.snapshot = { record, temporary: true }; }
   }
   get = () => this.snapshot;
   subscribe = (listener: () => void) => {
@@ -111,16 +183,17 @@ export class LearningStore {
   };
   refresh() {
     if (this.snapshot.temporary) return;
-    try { this.publish(decode(localStorage.getItem(LEARNING_KEY)), false); }
+    try { this.publish(decode(localStorage.getItem(LEARNING_KEY) ?? ""), false); }
     catch { this.publish(this.snapshot.record, true); }
   }
   // Re-read under an origin-wide lock so simultaneous activity in two tabs can be merged.
   // After a storage failure keep the session copy and leave the original storage intact.
   async change(edit: (record: LearningRecord) => void) {
+    await this.initialized;
     const apply = () => {
       let { record, temporary } = this.snapshot;
       if (!temporary) {
-        try { record = decode(localStorage.getItem(LEARNING_KEY)); }
+        try { record = decode(localStorage.getItem(LEARNING_KEY) ?? ""); }
         catch { temporary = true; }
       }
       if (temporary) record = structuredClone(record);

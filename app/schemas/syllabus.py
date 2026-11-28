@@ -33,15 +33,13 @@ class Course(SyllabusRequest):
     skill_key: SkillName
 
 
-class Topic(StrictModel):
+class LearningTopic(StrictModel):
     id: Identifier
     sequence: int = Field(ge=1, le=15)
     title: Title
     learning_objective: Sentence
     youtube_search_query: Query
     takeaways: list[Sentence] = Field(min_length=2, max_length=3)
-    evidence_ids: list[Identifier] = Field(max_length=5)
-
 
     @field_validator("youtube_search_query")
     @classmethod
@@ -49,6 +47,10 @@ class Topic(StrictModel):
         if re.search(r"(?:[a-z][a-z0-9+.-]*://|\bwww\.)", value, re.I):
             raise ValueError("Provide search terms")
         return value
+
+
+class Topic(LearningTopic):
+    evidence_ids: list[Identifier] = Field(max_length=5)
 
 
 class Question(StrictModel):
@@ -71,8 +73,8 @@ class Evidence(StrictModel):
     chunk_index: int = Field(ge=0)
 
 
-class Curriculum(StrictModel):
-    topics: list[Topic] = Field(min_length=10, max_length=15)
+class LearningCurriculum(StrictModel):
+    topics: list[LearningTopic] = Field(min_length=10, max_length=15)
     checkpoint_quiz: list[Question] = Field(min_length=3, max_length=3)
 
     @model_validator(mode="after")
@@ -87,6 +89,10 @@ class Curriculum(StrictModel):
         if len({q.id for q in self.checkpoint_quiz}) != 3:
             raise ValueError("Duplicate question ID")
         return self
+
+
+class Curriculum(LearningCurriculum):
+    topics: list[Topic] = Field(min_length=10, max_length=15)
 
 
 class Syllabus(Curriculum):

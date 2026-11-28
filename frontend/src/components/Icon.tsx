@@ -1,4 +1,6 @@
 const paths = {
+  play: "M8 5.5 19 12 8 18.5Z",
+  external: "M6 18 18 6m-9 0h9v9",
   arrow: "M4 12h15m-6-6 6 6-6 6",
   down: "m7 10 5 5 5-5",
   plus: "M12 5v14M5 12h14",
@@ -30,7 +32,7 @@ export function Icon({ name }: { name: IconName }) {
       aria-hidden="true"
       focusable="false"
     >
-      <path d={paths[name]} />
+      <path d={paths[name]} fill={name === "play" ? "currentColor" : "none"} />
     </svg>
   );
 }
