@@ -36,7 +36,7 @@ export function MarketOverview({ analysis, missingCount }: {
         {analysis && (
           <details className="analyzed-profile">
             <summary>
-              <span className="sr-only">Analyzed profile: </span>
+              <span className="snapshot-label">Analyzed profile</span>
               {roleLabels[analysis.target_role.family]} · {analysis.target_role.seniority}
               <Icon name="down" />
             </summary>

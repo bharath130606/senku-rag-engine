@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 270" fill="none">
+  <defs><mask id="clear" maskUnits="userSpaceOnUse" x="0" y="0" width="340" height="270"><rect width="340" height="270" fill="white"/><path d="M295 110 A125 38 0 0 1 45 110" transform="rotate(-28 170 110)" stroke="black" stroke-width="11"/></mask></defs>
+  <g mask="url(#clear)"><path d="M45 110 A125 38 0 0 1 295 110" transform="rotate(-28 170 110)" stroke="currentColor" stroke-width="4"/><path d="M80 194 L151 15 H189 L260 194 H219 L170 70 L121 194 Z" fill="currentColor"/></g>
+  <g transform="rotate(-28 170 110)"><path d="M295 110 A125 38 0 0 1 45 110" stroke="currentColor" stroke-width="4.5"/><circle cx="287.462" cy="97.003" r="8" fill="currentColor"/></g>
+</svg>

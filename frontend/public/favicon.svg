@@ -1,8 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 98">
-  <rect width="98" height="98" rx="19" fill="#211548"/>
-  <g transform="translate(0 8)">
-    <path fill="#fff" d="M48 5 82 76H65L48 34 31 76H16Z"/>
-    <ellipse cx="49" cy="45" rx="52" ry="15" transform="rotate(-33 49 45)" fill="none" stroke="#fff" stroke-width="4.5"/>
-    <circle cx="89" cy="19" r="6.5" fill="#C8FA83"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="39 -24 262 262" fill="none">
+  <style>@media (max-width: 32px) { .ring { stroke-width: 8; } .clearance { stroke-width: 16; } }</style>
+  <rect x="39" y="-24" width="262" height="262" rx="38" fill="#0B1423"/><defs><mask id="clear" maskUnits="userSpaceOnUse" x="0" y="0" width="340" height="270"><rect width="340" height="270" fill="white"/><path d="M295 110 A125 38 0 0 1 45 110" transform="rotate(-28 170 110)" class="clearance" stroke="black" stroke-width="11"/></mask></defs>
+  <g mask="url(#clear)"><path d="M45 110 A125 38 0 0 1 295 110" transform="rotate(-28 170 110)" class="ring" stroke="#A48BEF" stroke-width="4"/><path d="M80 194 L151 15 H189 L260 194 H219 L170 70 L121 194 Z" fill="#F0EBFF"/></g>
+  <g transform="rotate(-28 170 110)"><path d="M295 110 A125 38 0 0 1 45 110" class="ring" stroke="#BC9FFF" stroke-width="4.5"/><circle cx="287.462" cy="97.003" r="8" fill="#9BFFF0"/></g>
 </svg>

@@ -441,7 +441,8 @@ test("custom generation, manual retry, preview, enrollment, learning and review 
   await nav(page,"Home");
   const resume = page.getByRole("region",{name:"Resume learning"});
   assert.match(await resume.innerText(),/Next: Select columns with intent/);
-  assert.equal(await resume.locator(".resume-light").evaluate(el => getComputedStyle(el).backgroundColor),"rgb(255, 255, 255)");
+  assert.equal(await resume.getByRole("progressbar", { name: "Course progress" }).getAttribute("aria-valuenow"), "1");
+  assert.equal(await resume.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(27, 45, 69)");
   await button(resume,"Resume learning").click();
   for (let i=1; i<10; i++) await complete(page,i);
   await button(d,"Complete Course").click(); await page.getByRole("heading",{name:"My Courses",exact:true}).waitFor();
@@ -468,7 +469,7 @@ test("all destinations, deep-link recovery and browser history work without extr
   assert.deepEqual(await page.getByRole("navigation").getByRole("link").evaluateAll(links => links.map(a => a.getAttribute("aria-label"))),
     ["Home","Skill Analyzer","Course Generator","AI Tutor","My Courses","Role Roadmaps","Practice Arena Coming Soon","Assessments Coming Soon"]);
   await nav(page,"AI Tutor");
-  assert.match(await page.getByRole("main").innerText(),/Local Ollama · Qwen 2.5 7B/);
+  assert.match(await page.getByRole("main").innerText(),/Qwen 2.5 7B · Local Ollama/);
   const tutor = page.getByRole("region", { name: "Arizon AI Tutor" });
   assert.equal(await tutor.getByRole("textbox", { name: "Your question" }).count(), 1);
   assert.equal(await button(tutor, "Send").isDisabled(), true);

@@ -143,7 +143,7 @@ test("standalone keyboard chat renders safe formatting, follows up, clears, and 
   const tutor = panel(page);
   assert.deepEqual(calls, noCalls);
   await page.getByRole("link", { name: "AI Tutor", exact: true }).click();
-  await tutor.getByText("What would you like to understand?").waitFor();
+  await tutor.getByText("Understand more. Think further.").waitFor();
   assert.equal(await tutor.getByText("Availability unchecked").count(), 1);
   await button(tutor, "Refresh status").click();
   await tutor.getByText("Model installed · Ready").waitFor();
@@ -165,13 +165,13 @@ test("standalone keyboard chat renders safe formatting, follows up, clears, and 
   assert.equal(await tutor.locator(".tutor-answer img, .tutor-answer a").count(), 0);
   assert.deepEqual(calls.chat[1].history, [{ role: "user", content: question }, { role: "assistant", content: sample }]);
   await button(tutor, "Clear conversation").click();
-  await tutor.getByText("What would you like to understand?").waitFor();
+  await tutor.getByText("Understand more. Think further.").waitFor();
   await submit(tutor, "Start a fresh conversation.");
   await tutor.locator("pre code").waitFor();
   assert.deepEqual(calls.chat[2].history, []);
   assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes("fresh conversation")), false);
   await page.reload();
-  await tutor.getByText("What would you like to understand?").waitFor();
+  await tutor.getByText("Understand more. Think further.").waitFor();
   assert.equal(await tutor.locator(".tutor-turn").count(), 0);
   assert.deepEqual(calls.other, []);
 });
@@ -231,7 +231,7 @@ test("cached roadmap and custom topics supply actual context and restore isolate
   await button(page, "Next Topic →").click();
   await tutor.getByText("Mock response for Select columns with intent", { exact: true }).waitFor();
   await navigate(page, "#tutor");
-  await tutor.getByText("What would you like to understand?").waitFor();
+  await tutor.getByText("Understand more. Think further.").waitFor();
   await submit(tutor, "General study");
   await tutor.getByText("Mock response for general study").waitFor();
   assert.deepEqual(calls.chat[3], { mode: "general", question: "General study", history: [] });

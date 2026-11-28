@@ -55,7 +55,7 @@ export function SkillProfile({ profile, update, loading, retry, children, onAnal
     <section className="analysis-panel profile" id="profile" aria-labelledby="profile-title" tabIndex={-1}>
       <div className="analysis-heading">
         <span className="analysis-heading-icon"><Icon name="profile" /></span>
-        <h2 id="profile-title">Skill analyzer</h2>
+        <h2 id="profile-title">Profile console</h2>
       </div>
       <form onSubmit={submit}>
         <fieldset disabled={loading}>

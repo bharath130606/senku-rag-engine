@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 // Abstract diagrams distinguish recommendations without assigning a subject to a skill.
 function LayerStudy() {
   return (
@@ -55,4 +57,13 @@ export function CourseArtwork({ variant }: { variant: number }) {
       </g>
     </svg>
   );
+}
+
+export function KnowledgeCover({ identity, children }: { identity: string; children?: ReactNode }) {
+  let hash = 0;
+  for (const char of identity) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return <div className={`course-cover course-theme-${hash % 4}`}>
+    <CourseArtwork variant={Math.floor(hash / 4) % 3} />
+    {children}
+  </div>;
 }

@@ -5,6 +5,8 @@ import { useLearning } from "../useLearning";
 import { RequestFeedback } from "./RequestFeedback";
 import { setWorkspaceHash, workspaceHash } from "../learningRoute";
 import { LessonVideo } from "./LessonVideo";
+import { ProgressRing } from "./LearningRoadmap";
+import { Icon } from "./Icon";
 import { TutorPanel } from "./TutorPanel";
 import "../curriculum.css";
 
@@ -114,10 +116,10 @@ export function CourseWorkspace({ entry, topicId, analysisBusy, profileTarget, o
   return <section className="workspace" onKeyDown={e => { if (e.key === "Escape" && !document.fullscreenElement) close(); }} aria-label={title + " learning workspace"}>
     <aside className="curriculum-panel">
       <button className="text-link" onClick={close}>← Back to courses</button>
-      <h2>{title}</h2><p className="origin-label">{originLabel(course)}</p><p>{cohort(course)}</p>
+      <p className="origin-label">{originLabel(course)}</p><h2>{title}</h2><p>{cohort(course)}</p>
       {entry.market && <p>{entry.market.priority} priority · {entry.market.demand_percentage.toFixed(2)}% demand · {entry.market.job_demand} of {entry.market.total_postings} postings</p>}
       {syllabus && <><div className="course-meter"><strong>Course progress</strong><b>{Math.round(100 * count / syllabus.topics.length)}%</b>
-        <progress aria-label="Course progress" max={syllabus.topics.length} value={count} /><small>{count} of {syllabus.topics.length} topics complete</small></div>
+        <progress className={complete ? "is-complete" : ""} aria-label="Course progress" max={syllabus.topics.length} value={count} /><small>{count} of {syllabus.topics.length} topics complete</small></div>
         <button className="curriculum-mobile secondary" aria-expanded={menu} aria-controls="curriculum-menu" onClick={() => setMenu(!menu)}>Course curriculum {menu ? "▴" : "▾"}</button>
         <nav id="curriculum-menu" className={menu ? "topic-nav expanded" : "topic-nav"} aria-label="Course curriculum">
           <h3>Course curriculum</h3><ol className="study-topics">
@@ -137,18 +139,19 @@ export function CourseWorkspace({ entry, topicId, analysisBusy, profileTarget, o
           {job && "started" in job && <RequestFeedback startedAt={job.started} subject="syllabus" />}</section>
         : <><header className="lesson-heading"><span className="eyebrow">{checkpoint ? "Course checkpoint" : "Lesson " + String(topic.sequence).padStart(2, "0") + " / " + syllabus.topics.length}</span>
           <h1 tabIndex={-1} ref={heading}>{checkpoint ? "Check your understanding" : topic.title}</h1>
-          {!checkpoint && <p>{topic.learning_objective}</p>}</header>
+          </header>
           {checkpoint ? <div className="lesson-card"><Checkpoint key={key} syllabus={syllabus} entry={entry} />
             <button className="text-link" onClick={() => setCheckpoint(false)}>Return to lesson</button></div>
-            : <><div className="lesson-grid"><LessonVideo key={key + topic.id} courseId={key} topic={topic} />
-              <section className="lesson-card cheat"><h2><span aria-hidden="true">ϟ</span> Quick Cheat Sheet</h2>
+            : <><div className="lesson-stage"><div className="lesson-grid"><LessonVideo key={key + topic.id} courseId={key} topic={topic} />
+              <section className="lesson-card cheat"><h2>Lesson objective</h2><p>{topic.learning_objective}</p>
+                <h2><Icon name="evidence" /> Quick Cheat Sheet</h2>
                 <ol>{topic.takeaways.map((s, i) => <li key={i}>{s}</li>)}</ol>
                 {!!topic.evidence_ids?.length && <p className="subnote">Market evidence · {topic.evidence_ids.join(", ")}</p>}</section></div>
               <TutorPanel context={{
                 course_id: key, course_title: titleOf(syllabus.course), course_origin: syllabus.course.origin,
                 topic_id: topic.id, topic_title: topic.title, learning_objective: topic.learning_objective,
                 takeaways: topic.takeaways,
-              }} />
+              }} /></div>
               <div className="lesson-controls lesson-card">
                 <button className="secondary" disabled={topic.sequence === 1} onClick={() => select(syllabus.topics[topic.sequence - 2].id)}>← Previous Topic</button>
                 <label><input type="checkbox" checked={checkedIds.includes(topic.id)} onChange={e => mark(topic.id, e.target.checked)} /> Mark topic as completed</label>
@@ -158,6 +161,11 @@ export function CourseWorkspace({ entry, topicId, analysisBusy, profileTarget, o
             <p>These postings informed the curriculum. AI-generated learning material has not been independently verified.</p>
             {syllabus.evidence.map(e => <p key={e.evidence_id}>{e.evidence_id} · {e.job_link} · Chunk {e.chunk_index}</p>)}</details>}
           <footer className="course-finish">
+            <div className="achievement-summary"><div className="orbital-meter"><ProgressRing completed={count} total={syllabus.topics.length} decorative />
+              <b aria-hidden="true">{Math.round(100 * count / syllabus.topics.length)}%</b></div>
+              <div><h2>{complete ? "All topics complete" : "Course completion"}</h2>
+                {!complete && <p>{syllabus.topics.length - count} {syllabus.topics.length - count === 1 ? "topic" : "topics"} remaining</p>}</div>
+            </div>
             {course.origin === "roadmap" ? <><p>{claimed ? "Self-reported skill claimed. Your claim is kept if topic progress changes."
               : complete ? `Add this self-reported skill to your current ${profileTarget} profile.` : "Complete all topics to claim this self-reported skill."}</p>
               {!claimed && <button className="study-button" disabled={!complete || analysisBusy} onClick={() => onClaim(course)}>Claim Skill &amp; Re-Analyze</button>}</>

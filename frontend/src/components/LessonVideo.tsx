@@ -98,9 +98,9 @@ export function LessonVideo({ courseId, topic }: { courseId: string; topic: Topi
       target="_blank" rel="noopener noreferrer">Find Videos on YouTube <Icon name="external" /></a>
       <button disabled={busy} onClick={() => void discover()}>{busy ? "Searching…" : "Discover videos"}</button>
       {selected && <><a target="_blank" rel="noopener noreferrer" href={"https://www.youtube.com/watch?v=" + selected.videoId}>Watch on YouTube <Icon name="external" /></a>
-        <button onClick={() => void store.change(r => { delete r.lessonVideos[key]; })}>Remove video</button></>}</div>
+        <button className="destructive" onClick={() => void store.change(r => { delete r.lessonVideos[key]; })}>Remove video</button></>}</div>
     {message && <p role="status">{message}</p>}
-    {results.map(v => <button key={v.video_id} className="candidate" onClick={() => choose(v.video_id, "youtube_api")}>{v.title} · {v.channel}</button>)}
+    {results.map(v => <button key={v.video_id} className="candidate" onClick={() => choose(v.video_id, "youtube_api")}><span className="media-thumbnail" aria-hidden="true"><Icon name="play" /></span><span><strong>{v.title}</strong> · {v.channel}</span></button>)}
     <p className="subnote"><Icon name="evidence" /> Learner-selected video. Availability depends on YouTube.</p>
   </section>;
 }
