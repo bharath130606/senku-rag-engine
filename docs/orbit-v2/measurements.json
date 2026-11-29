@@ -1,0 +1,314 @@
+{
+  "cold_local_runs": {
+    "baseline": {
+      "observations": [
+        {
+          "fcp": 276,
+          "transfer": 346808,
+          "fonts": 0
+        },
+        {
+          "fcp": 316,
+          "transfer": 346808,
+          "fonts": 0
+        },
+        {
+          "fcp": 220,
+          "transfer": 346808,
+          "fonts": 0
+        },
+        {
+          "fcp": 236,
+          "transfer": 346808,
+          "fonts": 0
+        },
+        {
+          "fcp": 216,
+          "transfer": 346808,
+          "fonts": 0
+        },
+        {
+          "fcp": 260,
+          "transfer": 346808,
+          "fonts": 0
+        }
+      ],
+      "median_fcp_ms": 248.0
+    },
+    "orbit": {
+      "observations": [
+        {
+          "fcp": 340,
+          "transfer": 462750,
+          "fonts": 2
+        },
+        {
+          "fcp": 284,
+          "transfer": 462750,
+          "fonts": 2
+        },
+        {
+          "fcp": 372,
+          "transfer": 462750,
+          "fonts": 2
+        },
+        {
+          "fcp": 324,
+          "transfer": 462750,
+          "fonts": 2
+        },
+        {
+          "fcp": 376,
+          "transfer": 462750,
+          "fonts": 2
+        },
+        {
+          "fcp": 380,
+          "transfer": 462750,
+          "fonts": 2
+        }
+      ],
+      "median_fcp_ms": 356.0
+    }
+  },
+  "rendered_contrast": [
+    {
+      "label": "Home headline",
+      "foreground": "rgb(202, 188, 255)",
+      "px": "80px",
+      "lowest_ratio": 8.88
+    },
+    {
+      "label": "Home introduction",
+      "foreground": "rgb(200, 214, 234)",
+      "px": "17px",
+      "lowest_ratio": 8.6
+    },
+    {
+      "label": "Active navigation",
+      "foreground": "rgb(200, 243, 255)",
+      "px": "15px",
+      "lowest_ratio": 9.2
+    },
+    {
+      "label": "Primary action",
+      "foreground": "rgb(6, 13, 24)",
+      "px": "15px",
+      "lowest_ratio": 11.07
+    },
+    {
+      "label": "Calendar caption",
+      "foreground": "rgb(163, 181, 203)",
+      "px": "13px",
+      "lowest_ratio": 7.09
+    }
+  ],
+  "zoom": [
+    {
+      "route": "home",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "analyzer",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "generator",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "courses",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "tutor",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "roadmaps",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "practice",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "assessments",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "workspace",
+      "zoom": 1,
+      "width": 1280,
+      "ratio": 1,
+      "overflow": 0
+    },
+    {
+      "route": "home",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "analyzer",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "generator",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "courses",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "tutor",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "roadmaps",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "practice",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "assessments",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "workspace",
+      "zoom": 2,
+      "width": 640,
+      "ratio": 2,
+      "overflow": 0
+    },
+    {
+      "route": "home",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "analyzer",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "generator",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "courses",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "tutor",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "roadmaps",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "practice",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "assessments",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    },
+    {
+      "route": "workspace",
+      "zoom": 4,
+      "width": 320,
+      "ratio": 4,
+      "overflow": 0
+    }
+  ],
+  "control": {
+    "border": "rgb(106, 135, 167)",
+    "fill": "rgb(11, 20, 35)",
+    "outer": "rgb(17, 31, 49)",
+    "focus": "rgb(155, 255, 240)",
+    "focusWidth": "2px",
+    "offset": "3px",
+    "edge_ratio_to_outer": 4.46,
+    "focus_ratio_to_outer": 14.2
+  },
+  "motion": {
+    "hero": "0.4s",
+    "gateway": "0.26s, 0.18s",
+    "lift": "matrix(1, 0, 0, 1, 0, -3)",
+    "shell": "0.32s",
+    "press": "0.18s, 0.18s, 0.1s"
+  }
+}

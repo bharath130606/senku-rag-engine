@@ -4,6 +4,7 @@ import {
   validQuestion, type StatusState, type TutorContext, type TutorStatus,
 } from "../services/tutorService";
 import { tutorKey, useTutor } from "../useTutor";
+import { FeatureArt } from "./FeatureArt";
 import { TutorAnswer } from "./TutorAnswer";
 import "../tutor.css";
 
@@ -169,25 +170,29 @@ function TutorConversation({ context, identity }: { context?: TutorContext; iden
   const status = !local ? "Local setup required" : checking ? "Checking local availability…" :
     availability?.digestMismatch ? "Model identity differs" : availability ? statusCopy[availability.status] : "Availability unchecked";
   const StatusHeading = context ? "h2" : "h1";
-  return <section className={context ? "lesson-card tutor-panel" : "lesson-card tutor-panel tutor-standalone"} aria-labelledby={heading}>
+  const length = [...draft.trim()].length;
+  const welcome = !turns.length && !attempt;
+  return <section className={context ? "lesson-card tutor-panel" : "tutor-panel tutor-standalone"} aria-labelledby={heading} data-welcome={welcome}>
     <header className="tutor-header">
-      <div className="tutor-brand">
-        <span className="tutor-spark" aria-hidden="true">✦</span>
-        <div><StatusHeading id={heading}>Arizon AI Tutor</StatusHeading>
-          <p>{local ? "Local Ollama · Qwen 2.5 7B" : "Ollama · Qwen 2.5 7B"}</p></div>
-      </div>
-      <div className="tutor-availability">
-        <span className={`tutor-status tutor-status-${availability?.status ?? "unchecked"}`} role="status">{status}</span>
-        <button type="button" className="text-link" disabled={checking || !local || pending} onClick={() => void refresh()}>Refresh status</button>
-      </div>
+      {context && <span className="companion-mark" aria-hidden="true"><FeatureArt kind="tutor" /></span>}
+      <StatusHeading id={heading}>Arizon AI Tutor</StatusHeading>
     </header>
+    <div className="tutor-availability">
+      <div className="model-identity"><span className="eyebrow">Local model</span>
+        <p>{local ? "Qwen 2.5 7B · Local Ollama" : "Qwen 2.5 7B · Ollama"}</p></div>
+      <span className={`tutor-status tutor-status-${availability?.status ?? "unchecked"}`} role="status">{status}</span>
+      <button type="button" className="text-link" disabled={checking || !local || pending} onClick={() => void refresh()}>Refresh status</button>
+    </div>
     {!local && <p role="alert">Open the frontend and its tutor backend on this computer to start tutoring.</p>}
     {context && <p className="tutor-context"><strong>{context.course_title}</strong> <span aria-hidden="true">›</span> {context.topic_title}</p>}
     <div className="tutor-chat">
-      {!turns.length && !attempt && <div className="tutor-empty">
-        <h3>{context ? "Study this topic with your tutor" : "What would you like to understand?"}</h3>
-        <p>{context ? "Ask about this lesson or choose a prompt below." : "Ask a study question, then follow up at your own pace."}</p>
-      </div>}
+      {welcome && (context ? <div className="tutor-empty">
+        <h3>Study this topic with your tutor</h3><p>Ask about this lesson or choose a prompt below.</p>
+      </div> : <div className="neural-welcome feature-surface">
+        <FeatureArt kind="tutor" />
+        <div><h2>Understand more. Think further.</h2>
+          <p>Ask a study question, then follow up at your own pace.</p></div>
+      </div>)}
       {(turns.length > 0 || attempt) && <ol className="tutor-transcript" aria-label="Tutor conversation" tabIndex={0} ref={transcript}
         onScroll={event => {
           const list = event.currentTarget;
@@ -215,7 +220,8 @@ function TutorConversation({ context, identity }: { context?: TutorContext; iden
         disabled={!local || pending || awaitingAvailability} onClick={() => void submit(prompt)}>{prompt}</button>)}
     </div>}
     <form className="tutor-form" onSubmit={e => { e.preventDefault(); void submit(draft); }}>
-      <label htmlFor={input}>Your question</label>
+      <div className="composer-label"><label htmlFor={input}>Your question</label>
+        <span aria-hidden="true" className={length > MAX_QUESTION ? "over-limit" : undefined}>{length.toLocaleString()} / {MAX_QUESTION.toLocaleString()}</span></div>
       <textarea id={input} value={draft} rows={3} maxLength={MAX_QUESTION * 2} aria-describedby={help}
         placeholder={context ? "Ask about this topic…" : "Ask a study question…"} disabled={!local}
         onChange={e => setDraft(e.target.value)}
@@ -227,9 +233,9 @@ function TutorConversation({ context, identity }: { context?: TutorContext; iden
         }} />
       <div className="tutor-form-footer">
         <p id={help}>Enter to send · Shift+Enter for a new line. Chats reset when you reload.
-          {[...draft.trim()].length > MAX_QUESTION && <strong> Shorten your question to 1,500 characters.</strong>}</p>
+          {length > MAX_QUESTION && <strong> Shorten your question to 1,500 characters.</strong>}</p>
         <div className="tutor-controls">
-          <button className="text-link" type="button" disabled={pending || (!turns.length && !attempt)} onClick={() => {
+          <button className="text-link clear-conversation" type="button" disabled={pending || (!turns.length && !attempt)} onClick={() => {
             clear(identity);
             setAttempt(undefined);
             setDraft("");

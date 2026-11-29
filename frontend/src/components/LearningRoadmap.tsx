@@ -3,7 +3,8 @@ import type { AnalysisResponse, RoadmapItemResponse, TargetRoleResponse } from "
 import { completedTopics, enrollmentFor } from "../learningStorage";
 import { useLearning } from "../useLearning";
 import { courseKey, offering } from "../types/syllabus";
-import { CourseArtwork } from "./CourseArtwork";
+import { KnowledgeCover } from "./CourseArtwork";
+import { FeatureArt } from "./FeatureArt";
 import { Icon } from "./Icon";
 import { roleLabels } from "./roleLabels";
 import "../courses.css";
@@ -17,10 +18,10 @@ const targetLabel = (target: TargetRoleResponse) => `${roleLabels[target.family]
 const demandLabel = (item: RoadmapItemResponse) => `${item.demand_percentage.toFixed(2)}% demand`;
 const postingLabel = (item: RoadmapItemResponse) => `${item.job_demand} of ${item.total_postings} postings`;
 
-export function ProgressRing({ completed, total }: { completed: number; total?: number }) {
+export function ProgressRing({ completed, total, decorative = false }: { completed: number; total?: number; decorative?: boolean }) {
   const percent = total ? Math.round(100 * completed / total) : 0;
   return (
-    <svg className="course-progress" viewBox="0 0 24 24"
+    <svg className="course-progress" viewBox="0 0 24 24" aria-hidden={decorative || undefined}
       role={total ? "progressbar" : "img"} aria-label={total ? "Course progress" : "Not started"}
       aria-valuenow={total ? completed : undefined} aria-valuemax={total} aria-valuemin={total ? 0 : undefined}
       aria-valuetext={total ? `${completed} of ${total} topics` : undefined}>
@@ -42,15 +43,13 @@ export function CourseCard({ item, target }: CourseProps) {
   const job = jobs[key];
   const action = !entry ? "Start learning" : completed === total ? "Review course" : "Resume learning";
   const titleId = useId();
-  const variant = (item.sequence - 1) % 3;
 
   return (
     <article className="course-card" aria-labelledby={titleId}>
-      <div className={`course-cover course-theme-${variant}`}>
-        <CourseArtwork variant={variant} />
-        <span className="course-priority">{item.priority} priority</span>
+      <KnowledgeCover identity={key}>
+        <span className="course-priority" data-priority={item.priority}>{item.priority} priority</span>
         <ProgressRing completed={completed} total={total} />
-      </div>
+      </KnowledgeCover>
       <div className="course-body">
         <p className="course-target">{targetLabel(target)}</p>
         <h3 id={titleId}>{item.skill}</h3>
@@ -105,13 +104,19 @@ export function RoleRoadmaps({ analysis, onAnalyze }: {
   analysis: AnalysisResponse | null;
   onAnalyze: () => void;
 }) {
+  const cohortPostings = analysis?.market_demand.total_postings;
+  const sharedCohort = analysis?.roadmap.items.every(item => item.total_postings === cohortPostings);
   return (
     <div className="role-roadmaps">
-      <header className="roadmaps-header">
-        <h1>Role Roadmaps</h1>
-        <p>{analysis
-          ? targetLabel(analysis.target_role)
-          : "See which skills to learn next for your target role."}</p>
+      <header className="roadmaps-header feature-surface">
+        <div><h1>Role Roadmaps</h1>
+          <p>{analysis ? targetLabel(analysis.target_role) : "See which skills to learn next for your target role."}</p>
+          {analysis && <div className="roadmap-facts">
+            <span>{analysis.roadmap.items.length} recommended {analysis.roadmap.items.length === 1 ? "skill" : "skills"}</span>
+            {sharedCohort && cohortPostings !== undefined && <span>{cohortPostings.toLocaleString()} cohort postings</span>}
+          </div>}
+        </div>
+        <FeatureArt kind="roadmaps" />
       </header>
       {analysis?.roadmap.items.length ? (
         <section className="pathway-panel" aria-labelledby="pathway-heading">
@@ -119,13 +124,16 @@ export function RoleRoadmaps({ analysis, onAnalyze }: {
           <p>Skills are ordered by demand in your target cohort. Priority reflects hiring demand, independently of your proficiency.</p>
           <ol className="role-pathway" aria-label="Learning pathway">
             {analysis.roadmap.items.map((item) => (
-              <li key={item.skill} value={item.sequence}>
+              <li key={item.skill} value={item.sequence} data-priority={item.priority}>
                 <span className="pathway-step" aria-label={`Step ${item.sequence}`}>
                   {String(item.sequence).padStart(2, "0")}
                 </span>
                 <div className="pathway-detail">
                   <h3>{item.skill}</h3>
-                  <p><b>{demandLabel(item)}</b> <span>·</span> {postingLabel(item)}</p>
+                  <p>{postingLabel(item)}</p>
+                </div>
+                <div className="pathway-demand"><b>{item.demand_percentage.toFixed(2)}%</b><small>Market demand</small>
+                  <div className="track" aria-hidden="true"><i style={{width: `${Math.max(0, Math.min(100, item.demand_percentage))}%`}} /></div>
                 </div>
                 <span className="pathway-priority">{item.priority} priority</span>
               </li>

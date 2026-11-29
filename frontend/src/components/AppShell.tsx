@@ -42,16 +42,16 @@ function ShellIcon({ name }: { name: keyof typeof paths }) {
 function SidebarArt() {
   return (
     <svg className="sidebar-art" viewBox="0 0 240 170" fill="none" aria-hidden="true" focusable="false">
-      <circle cx="140" cy="142" r="79" fill="var(--nav-planet)" />
-      <g transform="rotate(-25 139 124)" stroke="var(--nav-orbit)">
+      <circle cx="140" cy="142" r="79" fill="var(--raised)" />
+      <g transform="rotate(-25 139 124)" stroke="var(--blue)">
         <ellipse cx="139" cy="124" rx="122" ry="24" strokeWidth="1.4" />
         <ellipse cx="139" cy="124" rx="135" ry="33" opacity=".32" strokeDasharray="3 5" />
       </g>
-      <g fill="var(--nav-orbit)">
+      <g fill="var(--blue)">
         <path d="m37 42 1.2 4.2 4.2 1.2-4.2 1.1-1.2 4.3-1.1-4.3-4.3-1.1 4.3-1.2Z" />
         <circle cx="75" cy="22" r="1.5" /><circle cx="222" cy="45" r="1.2" />
       </g>
-      <circle cx="48" cy="147" r="3.3" fill="var(--lime)" />
+      <circle cx="48" cy="147" r="3.3" fill="var(--mint)" />
     </svg>
   );
 }
@@ -85,11 +85,11 @@ function Navigation({ page, onNavigate, id }: { page: Page; onNavigate: Navigate
   );
 }
 
-function BrandLink({ onNavigate, inverse }: { onNavigate: Navigate; inverse?: boolean }) {
+function BrandLink({ onNavigate }: { onNavigate: Navigate }) {
   return (
     <a className="orbit-brand-link" href="#home" aria-label="Arizon home"
       onClick={(event) => followLink(event, "home", onNavigate)}>
-      <Brand inverse={inverse} />
+      <Brand />
     </a>
   );
 }
@@ -169,13 +169,13 @@ export function AppShell({ page, onNavigate, children, learning = false }: {
   }
 
   return (
-    <div className="orbit-shell" data-rail={rail}>
+    <div className="orbit-shell" data-destination={learning ? "workspace" : page} data-rail={rail}>
       <a className="skip-link" href="#dashboard" onClick={(event) => {
         event.preventDefault();
         main.current?.focus();
       }}>Skip to main content</a>
       <aside className="orbit-sidebar" aria-label="Workspace sidebar">
-        <div className="orbit-sidebar-head"><BrandLink inverse onNavigate={navigate} /></div>
+        <div className="orbit-sidebar-head"><BrandLink onNavigate={navigate} /></div>
         <Navigation page={page} id="sidebar-navigation" onNavigate={navigate} />
         <div className="sidebar-signature">
           <SidebarArt />
@@ -215,7 +215,7 @@ export function AppShell({ page, onNavigate, children, learning = false }: {
         }}>
         <div className="orbit-drawer-content">
           <div className="orbit-drawer-head">
-            <BrandLink inverse onNavigate={navigate} />
+            <BrandLink onNavigate={navigate} />
             <button className="orbit-menu-button" ref={closer} type="button" aria-label="Close navigation"
               onClick={() => drawer.current?.close()}><ShellIcon name="close" /></button>
           </div>

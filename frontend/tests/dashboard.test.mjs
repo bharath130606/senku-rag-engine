@@ -278,7 +278,7 @@ test("desktop, tablet and mobile retain readable demand bars and fit the viewpor
     );
     const bar = await page.locator(".track").first().boundingBox();
     assert.ok(bar.width > 100 && bar.height > 0, `chart at ${width}px`);
-    const profile = await resultPanel(page, "Skill analyzer").boundingBox();
+    const profile = await resultPanel(page, "Profile console").boundingBox();
     const overview = await resultPanel(page, "Market overview").boundingBox();
     assert.ok(overview.y >= profile.y + profile.height, `results below the form at ${width}px`);
     const courses = resultPanel(page, "Recommended skill courses").getByRole("listitem");

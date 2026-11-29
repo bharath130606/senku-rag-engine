@@ -17,6 +17,7 @@ import { LearningOverview, MyCourses } from "./components/LearningActivity";
 import { GroundedExplanation } from "./components/GroundedExplanation";
 import { RequestFeedback, ResultsSkeleton } from "./components/RequestFeedback";
 import { Icon } from "./components/Icon";
+import { FeatureArt } from "./components/FeatureArt";
 import { AnalysisRequestError, analyzeStudent } from "./services/analysisService";
 import type { AnalysisRequest, AnalysisResponse } from "./types/analysis";
 import "./App.css";
@@ -49,9 +50,10 @@ function ComingSoon({ page, onDiscover }: {
   return (
     <section className="coming-page">
       <h1>{practice ? "Practice Arena" : "Assessments"}</h1>
-      <div className="coming-panel">
-        <span className="coming-icon"><Icon name={practice ? "profile" : "matched"} /></span>
-        <h2>Coming Soon</h2>
+      <div className="coming-panel feature-surface">
+        <FeatureArt kind={practice ? "practice" : "assessments"} />
+        <span className="availability-label">Coming Soon</span>
+        <h2>{practice ? "Build through practice." : "Understand through evaluation."}</h2>
         <p>{practice ? "Practice exercises will appear here when they become available." : "Skill assessments will appear here when they become available."}</p>
         <button type="button" onClick={onDiscover}>Go to skill analyzer <Icon name="arrow" /></button>
       </div>
@@ -179,41 +181,45 @@ function App() {
       {page === "home" && <LearningOverview onDiscover={discover} onOpenCourses={() => navigate("courses")} />}
       {/* Keep the analyzer draft and elapsed timer alive across navigation. */}
       <div className="home-page" hidden={page !== "analyzer"}>
-        <header className="home-heading">
+        <header className="home-heading feature-surface">
           <div>
             <h1>Skill Analyzer</h1>
+            <p>Compare your skills with hiring demand in your target cohort.</p>
+            <span className={`home-status home-status-${state.kind}`} role="status">{status}</span>
           </div>
-          <span className={`home-status home-status-${state.kind}`} role="status">{status}</span>
+          <FeatureArt kind="analyzer" />
         </header>
-        <SkillProfile
-          profile={profile}
-          update={changes => setProfile(prev => ({ ...prev, ...changes }))}
-          loading={state.kind === "pending"}
-          retry={state.kind === "failed"}
-          onAnalyze={analyze}
-          onProfileChange={() => {
-            if (state.kind === "failed") setState({ kind: "idle" });
-          }}
-        >
-          {state.kind === "pending" && <RequestFeedback startedAt={state.startedAt} />}
-          {state.kind === "failed" && <p className="request-error" role="alert">{state.message}</p>}
-        </SkillProfile>
-        <div className="home-results" id="results" aria-busy={state.kind === "pending"}>
-          {state.kind === "pending" ? <ResultsSkeleton /> : (
-            <>
-              <MarketOverview analysis={analysis} missingCount={missing.length} />
-              <RecommendedCourses analysis={analysis} onOpenRoadmap={() => navigate("roadmaps")} />
-              {analysis && (
-                <>
-                  <div className="home-market-detail">
-                    <MarketDemand analysis={analysis} />
-                    <SkillGap analysis={analysis} missing={missing} />
-                  </div>
-                  <GroundedExplanation analysis={analysis} />
-                </>
-              )}
-            </>
-          )}
+        <div className="analysis-workstation">
+          <SkillProfile
+            profile={profile}
+            update={changes => setProfile(prev => ({ ...prev, ...changes }))}
+            loading={state.kind === "pending"}
+            retry={state.kind === "failed"}
+            onAnalyze={analyze}
+            onProfileChange={() => {
+              if (state.kind === "failed") setState({ kind: "idle" });
+            }}
+          >
+            {state.kind === "pending" && <RequestFeedback startedAt={state.startedAt} />}
+            {state.kind === "failed" && <p className="request-error" role="alert">{state.message}</p>}
+          </SkillProfile>
+          <div className="home-results" id="results" aria-busy={state.kind === "pending"}>
+            {state.kind === "pending" ? <ResultsSkeleton /> : (
+              <>
+                <MarketOverview analysis={analysis} missingCount={missing.length} />
+                <RecommendedCourses analysis={analysis} onOpenRoadmap={() => navigate("roadmaps")} />
+                {analysis && (
+                  <>
+                    <div className="home-market-detail">
+                      <MarketDemand analysis={analysis} />
+                      <SkillGap analysis={analysis} missing={missing} />
+                    </div>
+                    <GroundedExplanation analysis={analysis} />
+                  </>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
       {page === "generator" && <CourseGenerator />}
