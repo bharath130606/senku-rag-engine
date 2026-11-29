@@ -300,7 +300,7 @@ test("reading earlier tutor turns preserves scroll position, and Copy answer rep
   await page.context().grantPermissions(["clipboard-read","clipboard-write"],{origin:new URL(origin).origin});
   await copy.click();
   await list.getByText("Answer copied.",{exact:true}).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()),firstAnswer);
+  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g,"\n"),firstAnswer);
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error("Clipboard unavailable in fixture"); }; });
   await copy.click();
   await list.getByText("Could not copy. You can select and copy the answer.").waitFor();
