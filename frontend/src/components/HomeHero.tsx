@@ -27,8 +27,8 @@ export function HomeHero() {
   return <header className="orbit-banner">
     <div className="hero-copy">
       <span className="hero-wordmark" role="img" aria-label="Arizon"><Wordmark /></span>
-      <h1>LEARN BEYOND <em>LIMITS</em></h1>
-      <p>Turn market demand into a personal learning path.</p>
+      <h1 className="display-heading">LEARN BEYOND <em>LIMITS</em></h1>
+      <p className="banner-description">Turn market demand into a personal learning path.</p>
     </div>
     <div className="hero-art" aria-hidden="true"><OrbitalField /><EclipseMark signature /></div>
   </header>;

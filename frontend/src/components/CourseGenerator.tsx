@@ -17,8 +17,8 @@ export function CourseGenerator() {
   const busy = !!job && "started" in job;
   const saved = Object.values(record.syllabi).filter(s => s.course.origin === "custom");
   return <div className="generator">
-    <header className="creative-intro feature-surface"><div><h1>Course Generator</h1>
-      <p>Choose a subject and learning level to build a self-directed course.</p></div>
+    <header className="creative-intro feature-surface"><div><h1 className="display-heading">Course Generator</h1>
+      <p className="banner-description">Choose a subject and learning level to build a self-directed course.</p></div>
       <FeatureArt kind="generator" />
     </header>
     <form className="lesson-card generator-form" onSubmit={e => { e.preventDefault(); if (course.subject && !busy) void generate({ course }); }}>

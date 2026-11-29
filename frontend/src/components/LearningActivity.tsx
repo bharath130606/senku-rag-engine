@@ -101,6 +101,7 @@ function EnrolledCourse({ entry, recent = false }: { entry: Enrollment; recent?:
       <Title>{titleOf(entry.course)}</Title><p>{cohort(entry.course)}</p>
       {entry.market && <p>{entry.market.priority} priority · {entry.market.demand_percentage.toFixed(2)}% demand · {entry.market.job_demand} of {entry.market.total_postings} postings</p>}
       <div className="library-progress">
+        {syllabus && <b>{Math.round(100 * count / syllabus.topics.length)}%</b>}
         <p>{syllabus ? `${count} of ${syllabus.topics.length} topics complete` : "Syllabus pending"}</p>
         {syllabus && <progress className={complete ? "is-complete" : ""} aria-label="Course progress" max={syllabus.topics.length} value={count} />}
       </div>

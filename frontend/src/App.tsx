@@ -53,8 +53,8 @@ function ComingSoon({ page, onDiscover }: {
       <div className="coming-panel feature-surface">
         <FeatureArt kind={practice ? "practice" : "assessments"} />
         <span className="availability-label">Coming Soon</span>
-        <h2>{practice ? "Build through practice." : "Understand through evaluation."}</h2>
-        <p>{practice ? "Practice exercises will appear here when they become available." : "Skill assessments will appear here when they become available."}</p>
+        <h2 className="display-heading">{practice ? "Build through practice." : "Understand through evaluation."}</h2>
+        <p className="banner-description">{practice ? "Practice exercises will appear here when they become available." : "Skill assessments will appear here when they become available."}</p>
         <button type="button" onClick={onDiscover}>Go to skill analyzer <Icon name="arrow" /></button>
       </div>
     </section>
@@ -183,8 +183,8 @@ function App() {
       <div className="home-page" hidden={page !== "analyzer"}>
         <header className="home-heading feature-surface">
           <div>
-            <h1>Skill Analyzer</h1>
-            <p>Compare your skills with hiring demand in your target cohort.</p>
+            <h1 className="display-heading">Skill Analyzer</h1>
+            <p className="banner-description">Compare your skills with hiring demand in your target cohort.</p>
             <span className={`home-status home-status-${state.kind}`} role="status">{status}</span>
           </div>
           <FeatureArt kind="analyzer" />
