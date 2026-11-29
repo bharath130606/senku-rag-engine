@@ -109,8 +109,8 @@ export function RoleRoadmaps({ analysis, onAnalyze }: {
   return (
     <div className="role-roadmaps">
       <header className="roadmaps-header feature-surface">
-        <div><h1>Role Roadmaps</h1>
-          <p>{analysis ? targetLabel(analysis.target_role) : "See which skills to learn next for your target role."}</p>
+        <div><h1 className="display-heading">Role Roadmaps</h1>
+          <p className="banner-description">{analysis ? targetLabel(analysis.target_role) : "See which skills to learn next for your target role."}</p>
           {analysis && <div className="roadmap-facts">
             <span>{analysis.roadmap.items.length} recommended {analysis.roadmap.items.length === 1 ? "skill" : "skills"}</span>
             {sharedCohort && cohortPostings !== undefined && <span>{cohortPostings.toLocaleString()} cohort postings</span>}

@@ -190,8 +190,8 @@ function TutorConversation({ context, identity }: { context?: TutorContext; iden
         <h3>Study this topic with your tutor</h3><p>Ask about this lesson or choose a prompt below.</p>
       </div> : <div className="neural-welcome feature-surface">
         <FeatureArt kind="tutor" />
-        <div><h2>Understand more. Think further.</h2>
-          <p>Ask a study question, then follow up at your own pace.</p></div>
+        <div><h2 className="display-heading"><span>Understand more.</span>{" "}<span>Think further.</span></h2>
+          <p className="banner-description">Ask a study question, then follow up at your own pace.</p></div>
       </div>)}
       {(turns.length > 0 || attempt) && <ol className="tutor-transcript" aria-label="Tutor conversation" tabIndex={0} ref={transcript}
         onScroll={event => {

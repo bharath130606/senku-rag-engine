@@ -22,7 +22,7 @@
 .course-body { flex: 1; display: flex; flex-direction: column; align-items: start; gap: 8px; padding: 16px 12px 12px; }
 .course-target, .course-postings, .course-syllabus { font-size: var(--meta); }
 .course-demand, .course-syllabus { display: inline-flex; gap: 8px; align-items: center; }
-.course-demand { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--amber); }
+.course-demand { font-size: var(--subheading-type); font-weight: 650; font-variant-numeric: tabular-nums; color: var(--amber); }
 .course-demand .icon, .course-syllabus .icon { width: 16px; height: 16px; }
 .course-syllabus { color: var(--muted); margin-block: 4px 8px; }
 .course-action { margin-top: auto; }
@@ -33,7 +33,7 @@
 .roadmaps-header { min-height: 208px; }
 .roadmaps-header .feature-art { width: min(36%,400px); height: 180px; animation: enter 400ms var(--cinematic); }
 .roadmap-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.pathway-panel > p { max-width: 72ch; margin: 8px 0 20px; }
+.pathway-panel > p { max-width: var(--reading-width); margin: 8px 0 20px; }
 .role-pathway { display: grid; list-style: none; gap: 16px; padding: 0; }
 .role-pathway li {
   position: relative; display: grid; grid-template-columns: 48px minmax(0,1fr) minmax(180px,.65fr) auto;
@@ -41,10 +41,10 @@
   background: var(--elevation); border-radius: 6px; box-shadow: var(--l2-shadow); animation: enter 260ms var(--cinematic);
 }
 .role-pathway li:not(:last-child)::after { content: ""; position: absolute; left: 47px; top: 100%; width: 2px; height: 18px; background: var(--edge); }
-.pathway-step { display: grid; place-content: center; width: 48px; height: 48px; color: var(--priority); border: 1px solid currentColor; border-radius: 50%; font: 600 1rem/1 var(--font-code); }
-.pathway-detail p { margin-top: 4px; }
+.pathway-step { display: grid; place-content: center; width: 48px; height: 48px; color: var(--priority); border: 1px solid currentColor; border-radius: 50%; font: 600 var(--label-type)/1 var(--font-code); }
+.pathway-detail p { margin-top: 4px; font-size: var(--label-type); }
 .pathway-demand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.pathway-demand b { font-size: clamp(1.75rem,2.6cqi,2rem); font-variant-numeric: tabular-nums; color: var(--priority); }
+.pathway-demand b { font-size: var(--section-type); font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--priority); }
 .pathway-demand small { font-size: var(--meta); color: var(--muted); }
 .pathway-demand .track i { background: var(--priority); }
 .back-to-analyzer { justify-self: start; }

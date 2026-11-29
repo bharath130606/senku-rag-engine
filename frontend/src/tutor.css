@@ -8,27 +8,28 @@
 .companion-mark .feature-art { width: 78px; max-width: none; }
 .tutor-availability { justify-content: space-between; border: 1px solid var(--edge); border-radius: 6px; background: var(--reading); padding: 10px 16px; }
 .model-identity { margin-right: auto; }
-.model-identity p { color: var(--ink); font-size: var(--meta); }
+.model-identity p { color: var(--ink); font-size: var(--interface-type); }
 .model-identity .eyebrow { color: var(--mint); }
 .tutor-status { min-width: 0; font-weight: 550; }
 .tutor-status-ready { color: var(--success); }
 .tutor-status-offline, .tutor-status-model_missing, .tutor-status-busy { color: var(--warning); }
 .tutor-status-unavailable { color: var(--error); }
-.tutor-panel .text-link { font-size: var(--meta); }
 .tutor-panel:not(.tutor-standalone) .tutor-availability { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; }
 .tutor-context { font-size: var(--meta); color: var(--muted); }
 .tutor-context strong { color: var(--mint); }
 .tutor-chat { min-width: 0; border-radius: 6px; }
 .tutor-empty { padding: 16px; border-left: 2px solid #548c91; background: var(--recess); }
-.tutor-empty h3 { font-size: 1.125rem; }
+.tutor-empty h3 { font-size: var(--subheading-type); }
 .tutor-empty p, .neural-welcome p { margin-top: 8px; }
 .neural-welcome {
   --accent-secondary: var(--mint); --atmosphere: #153c40;
-  display: grid; grid-template-columns: minmax(215px,.8fr) minmax(0,1fr); align-items: center;
+  display: grid; grid-template-columns: minmax(0,.72fr) minmax(0,1.28fr); align-items: center;
   gap: 12px; min-height: 264px; padding: 24px; animation: enter 400ms var(--cinematic);
 }
-.neural-welcome h2 { max-width: 16ch; font: 700 clamp(2.25rem,4.3cqi,4rem)/1 var(--font-display); letter-spacing: -.025em; }
-.neural-welcome p { max-width: 42ch; font-size: var(--body); line-height: 1.65; color: #c4d6dd; }
+.neural-welcome h2 { --display-size: var(--display-tutor); }
+.neural-welcome h2 span { display: block; }
+.neural-welcome h2 span:last-child { color: var(--mint); }
+.neural-welcome p { max-width: 48ch; color: #c4d6dd; }
 .tutor-transcript {
   display: grid; gap: 16px; max-height: min(55dvh,34rem); overflow: auto; overscroll-behavior: contain;
   border: 1px solid var(--edge); border-radius: 6px; padding: 12px; background: var(--recess); list-style: none;
@@ -41,28 +42,29 @@
 .tutor-user p { color: var(--ink); white-space: pre-wrap; }
 .tutor-reply { background: var(--reading); box-shadow: var(--l1-shadow); animation: illuminate 200ms ease-out; }
 .tutor-reply > strong { color: var(--mint); }
-.tutor-answer, .tutor-user p { font-size: var(--body); line-height: 1.65; }
-.tutor-answer { display: grid; min-width: 0; max-width: 72ch; gap: 14px; }
+.tutor-answer, .tutor-user p { font-size: var(--body); line-height: var(--reading-line); max-width: var(--reading-width); }
+.tutor-answer { display: grid; min-width: 0; gap: 14px; }
 .tutor-answer > * { min-width: 0; }
 .tutor-answer p { color: var(--ink); }
-.tutor-answer code { font: .875rem/1.6 var(--font-code); }
+.tutor-answer :is(pre, code) { font: var(--code-type)/1.6 var(--font-code); }
 .tutor-answer pre { max-width: 100%; margin: 0; padding: 12px 16px; overflow: auto; border-radius: 4px; background: var(--canvas); border: 1px solid var(--edge); }
 .tutor-answer :not(pre) > code { padding: 2px 4px; border-radius: 3px; color: var(--mint); background: var(--recess); }
 .tutor-answer-actions { padding-top: 8px; color: var(--muted); font-size: var(--meta); }
-.tutor-pending, .tutor-notice, .tutor-error, .tutor-truncated { margin-top: 12px; padding: 12px; border-left: 2px solid currentColor; background: var(--recess); }
+.tutor-pending, .tutor-notice, .tutor-error, .tutor-truncated { margin-top: 12px; padding: 12px; border-left: 2px solid currentColor; background: var(--recess); font-size: var(--label-type); }
 .tutor-pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--mint); }
 .tutor-pending::before { content: ""; height: 10px; width: 10px; border-radius: 2px; background: var(--mint); animation: illuminate 900ms ease-in-out infinite alternate; }
 .tutor-pending p { flex-basis: 100%; }
 .tutor-pending [role=timer] { font-variant-numeric: tabular-nums; color: var(--muted); }
 .tutor-notice, .tutor-truncated { color: var(--warning); }
 .tutor-error, .over-limit { color: var(--error); }
-.tutor-prompts button { font-size: var(--meta); text-align: start; }
+.tutor-prompts button { text-align: start; }
 .tutor-form { display: grid; gap: 8px; min-width: 0; }
 .tutor-standalone .tutor-form { padding: var(--pad); border: 1px solid var(--edge); border-radius: 6px; background: var(--reading); box-shadow: var(--l1-shadow); }
+.tutor-form textarea { font-size: max(var(--body), 1.125rem); }
 .composer-label, .tutor-form-footer { justify-content: space-between; }
-.composer-label span, .tutor-form-footer p { font-size: var(--meta); color: var(--muted); }
+.composer-label span { font-size: .9375rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tutor-form-footer p { font-size: max(var(--status-type), .9375rem); color: var(--muted); }
 .composer-label .over-limit, .tutor-form-footer strong { color: var(--error); }
-.composer-label span { font-variant-numeric: tabular-nums; }
 .tutor-controls { margin-left: auto; }
 .clear-conversation:not(:disabled) { color: var(--error); }
 @container atlas (min-width: 1280px) {
@@ -74,10 +76,10 @@
     align-self: start; gap: 12px; padding: 24px; box-shadow: var(--l2-shadow); background: var(--elevation); animation: enter 300ms var(--cinematic);
   }
   .tutor-standalone .model-identity { padding-bottom: 16px; border-bottom: 1px solid var(--edge); width: 100%; }
-  .tutor-standalone .model-identity p { margin-top: 8px; font-size: 1rem; font-weight: 600; }
+  .tutor-standalone .model-identity p { margin-top: 8px; font-weight: 600; }
 }
 @container atlas (max-width: 639px) {
-  .neural-welcome { grid-template-columns: 1fr; padding: 16px 20px 24px; text-align: center; gap: 4px; }
+  .neural-welcome { grid-template-columns: minmax(0,1fr); padding: 16px 20px 24px; text-align: center; }
   .neural-welcome .feature-art { height: 132px; }
   .neural-welcome h2, .neural-welcome p { margin-inline: auto; }
   .tutor-controls { margin-left: 0; }

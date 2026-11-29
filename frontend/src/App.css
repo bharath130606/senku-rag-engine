@@ -2,9 +2,10 @@
 .home-heading, .roadmaps-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 196px; padding: 24px clamp(20px,3cqi,48px); }
 .home-heading > div, .roadmaps-header > div { min-width: 0; flex: 1; }
 .home-heading .feature-art, .roadmaps-header .feature-art { width: min(34%,330px); height: 154px; }
-.home-heading p, .roadmaps-header p { margin-top: 8px; max-width: 58ch; font-size: var(--body); }
+.home-heading h1, .roadmaps-header h1 { text-wrap: wrap; }
+.home-heading p, .roadmaps-header p { margin-top: 8px; max-width: 58ch; }
 .home-status { margin-top: 14px; }
-.home-status::before, .availability-label::before { content: ""; width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; }
+.home-status::before, .availability-label::before { content: ""; flex: none; width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; }
 .home-status-complete { color: var(--cyan); }
 .home-status-failed { color: var(--error); }
 .home-status-pending { color: var(--amber); }
@@ -12,8 +13,8 @@
 .coming-page { display: grid; gap: 24px; }
 .coming-panel { display: grid; justify-items: center; align-content: center; gap: 16px; padding: 16px var(--pad) 40px; text-align: center; }
 .coming-panel .feature-art { width: min(100%,660px); height: clamp(240px,31cqi,420px); animation: enter 400ms var(--cinematic); }
-.coming-panel h2 { font: 700 var(--display-lg)/1 var(--font-display); letter-spacing: -.025em; animation: enter 300ms var(--cinematic); }
-.coming-panel p { font-size: var(--body); line-height: 1.65; }
+.coming-panel h2 { animation: enter 300ms var(--cinematic); }
+.coming-panel p { max-width: var(--reading-width); }
 .coming-panel button { min-height: 48px; margin-top: 4px; }
 @container atlas (min-width: 1600px) {
   .analysis-workstation { grid-template-columns: 300px minmax(0,1fr); align-items: start; }
@@ -27,7 +28,11 @@
 @container atlas (max-width: 599px) {
   .home-heading, .roadmaps-header { min-height: 180px; padding: 20px 16px; gap: 8px; }
   .home-heading .feature-art, .roadmaps-header .feature-art { width: 29%; height: auto; }
-  .home-heading p, .roadmaps-header p { font-size: .9375rem; }
+}
+@container atlas (max-width: 359px) {
+  .home-heading, .roadmaps-header { flex-wrap: wrap; }
+  .home-heading > div, .roadmaps-header > div { flex-basis: 100%; }
+  .home-heading .feature-art, .roadmaps-header .feature-art { width: min(100%,150px); margin-inline: auto; }
 }
 @media (max-height: 800px) { .coming-panel .feature-art { height: clamp(180px,33vh,300px); } }
 @media (max-width: 767px) { .coming-panel .feature-art { height: clamp(180px,52vw,240px); } }

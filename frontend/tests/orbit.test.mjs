@@ -10,7 +10,7 @@ import { lessonRoute, mockReview, tutorAnswer } from "./fixtures/orbit.mjs";
 let server, browser, origin;
 const captures = process.env.ARIZON_ORBIT_EVIDENCE;
 const axe = process.env.ARIZON_ORBIT_AXE;
-const viewports = [[2560,1440], [1920,1080], [1366,768], [1280,720], [768,1024], [390,844], [320,568]];
+const viewports = [[2560,1440], [1920,1080], [1536,864], [1366,768], [1280,720], [768,1024], [390,844], [320,568]];
 before(async () => {
   server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
   await server.listen();
@@ -50,7 +50,7 @@ const routes = [
   ["practice","#practice","Build through practice."], ["assessments","#assessments","Understand through evaluation."],
 ];
 
-test("all ten review states reflow at seven device sizes with one visible page heading", async t => {
+test("all ten review states reflow at eight device sizes with one visible page heading", async t => {
   const page = await session(t, "#analyzer");
   await page.getByRole("button", { name: "Analyze skills" }).click();
   await page.getByRole("heading", { name: "Why SQL?" }).waitFor();
@@ -72,9 +72,9 @@ test("all ten review states reflow at seven device sizes with one visible page h
       await page.evaluate(() => window.scrollTo(0,0));
       assert.ok(await viewportFits(page), `${state} overflows at ${width}×${height}`);
       assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
-      const capture = width === 1920 || (width === 1366 && ["home","workspace","generator"].includes(state))
+      const capture = width === 1920 || (width === 1366 && ["home","analyzer","tutor-welcome","workspace","generator"].includes(state))
         || (width === 768 && state === "workspace")
-        || (width === 390 && ["home","workspace","tutor-conversation","roadmaps"].includes(state));
+        || (width === 390 && ["home","analyzer","tutor-welcome","workspace","tutor-conversation","roadmaps"].includes(state));
       if (captures && capture) {
         await page.mouse.move(0,0);
         await page.screenshot({ path: join(captures,`${state}-${width}.jpg`), type: "jpeg", quality: 88, animations: "disabled" });
@@ -96,6 +96,68 @@ test("all ten review states reflow at seven device sizes with one visible page h
   }
   if (axe && captures) await writeFile(join(captures,"accessibility.json"), JSON.stringify(findings,null,2));
   assert.deepEqual(findings.filter(f => f.issues.length), [], "WCAG scan findings");
+});
+
+test("display headings use the responsive Inter scale and keep clear of their artwork", async t => {
+  const page = await session(t);
+  const examples = [
+    { hash: "#home", name: "LEARN BEYOND LIMITS", art: ".eclipse-signature", sizes: [[80,88], [64,76], [38,44], [38,44]] },
+    { hash: "#analyzer", name: "Skill Analyzer", art: ".home-heading .feature-art", sizes: [[56,64], [44,52], [32,38], [32,38]] },
+    { hash: "#tutor", name: "Understand more. Think further.", art: ".neural-welcome .feature-art", sizes: [[56,64], [44,52], [34,40], [34,40]] },
+  ];
+  for (const { hash, name, art, sizes } of examples) {
+    await navigate(page, hash, name);
+    const heading = page.getByRole("heading", { name, exact: true }).first();
+    for (const [index, [width, height]] of [[1920,1080], [1366,768], [390,844], [320,568]].entries()) {
+      await resize(page, width, height);
+      const result = await heading.evaluate((element, selector) => {
+        const style = getComputedStyle(element);
+        const artwork = document.querySelector(selector);
+        const matrix = artwork.getScreenCTM();
+        const { x, y, width, height } = artwork.getBBox();
+        const start = new DOMPoint(x, y).matrixTransform(matrix);
+        const end = new DOMPoint(x + width, y + height).matrixTransform(matrix);
+        const range = document.createRange();
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const lines = new Set();
+        let overlap = false;
+        let clipped = false;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent.trim()) continue;
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            lines.add(Math.round(rect.top));
+            overlap ||= rect.left < end.x && rect.right > start.x && rect.top < end.y && rect.bottom > start.y;
+            clipped ||= rect.left < 0 || rect.right > innerWidth;
+          }
+        }
+        return { family: style.fontFamily, weight: Number(style.fontWeight), size: parseFloat(style.fontSize),
+          opticalSize: style.fontVariationSettings, loaded: document.fonts.check(`${style.fontWeight} ${style.fontSize} Inter`),
+          overlap, clipped, lines: lines.size };
+      }, art);
+      const [min, max] = sizes[index];
+      const context = `${name} at ${width}×${height}`;
+      assert.ok(result.size >= min && result.size <= max, `${context} is ${result.size}px`);
+      assert.match(result.family, /^Inter\b/, context);
+      assert.ok(result.loaded && result.weight >= 800, context);
+      assert.equal(result.opticalSize, '"opsz" 32', context);
+      assert.ok(!result.overlap && !result.clipped, context);
+      if (width >= 390 && hash !== "#analyzer") assert.equal(result.lines, 2, context);
+    }
+  }
+
+  await page.addStyleTag({ content: ":root { font-size: 150%; }" });
+  for (const { hash, name } of examples) {
+    await navigate(page, hash, name);
+    assert.ok(await viewportFits(page), `${name} overflows at 320px with larger default text`);
+  }
+  await navigate(page, "#tutor", "Arizon AI Tutor");
+  await page.getByRole("button", { name: "Refresh status" }).focus();
+  await page.keyboard.press("Tab");
+  const field = page.getByLabel("Your question");
+  assert.ok(await field.evaluate(element => element.matches(":focus-visible")
+    && getComputedStyle(element).outlineStyle === "solid"
+    && parseFloat(getComputedStyle(element).fontSize) >= 27));
 });
 
 test("the capsule and library respond independently at their viewport and content thresholds", async t => {
