@@ -12,6 +12,12 @@ const backend = "http://127.0.0.1:8000";
 const capture = process.env.ARIZON_TUTOR_SCREENSHOTS;
 const roadmapId = JSON.stringify(["roadmap", "sql", "AI_ML", "Associate", 1]);
 const customId = JSON.stringify(["custom", "sql", "beginner", "build a personal budget", 1]);
+const quickPrompts = [
+  "Define this topic in one sentence.",
+  "Explain this topic in one short paragraph.",
+  "Give one brief practical example in 3–4 lines.",
+  "List 3 common mistakes in one short line each.",
+];
 const sample = [
   "A decorator wraps a function to add behavior while keeping its original call interface.", "",
   "1. Accept the original function as an argument.", "2. Return a function that calls it.", "",
@@ -100,6 +106,7 @@ async function session(t, { viewport = { width: 1440, height: 900 }, chat, statu
   });
   await page.route("**/api/v1/tutor/chat", route => {
     assert.equal(route.request().url(), backend + "/api/v1/tutor/chat");
+    assert.equal(route.request().method(), "POST");
     const payload = route.request().postDataJSON();
     calls.chat.push(payload);
     return chat ? chat(route, payload, calls.chat.length) : route.fulfill({ json: answer() });
@@ -111,6 +118,7 @@ async function session(t, { viewport = { width: 1440, height: 900 }, chat, statu
 const panel = page => page.getByRole("region", { name: "Arizon AI Tutor" });
 const button = (surface, name) => surface.getByRole("button", { name, exact: true });
 const input = surface => surface.getByRole("textbox", { name: "Your question" });
+const promptGroup = surface => surface.getByRole("group", { name: "Topic quick prompts" });
 const coursePath = (id, n = "01") => "#/learn/" + encodeURIComponent(id) + "/topic-" + n;
 const navigate = (page, hash) => page.evaluate(value => { location.hash = value; }, hash);
 async function submit(surface, question) {
@@ -144,6 +152,7 @@ test("standalone keyboard chat renders safe formatting, follows up, clears, and 
   assert.deepEqual(calls, noCalls);
   await page.getByRole("link", { name: "AI Tutor", exact: true }).click();
   await tutor.getByText("Understand more. Think further.").waitFor();
+  assert.equal(await promptGroup(tutor).count(), 0);
   assert.equal(await tutor.getByText("Availability unchecked").count(), 1);
   await button(tutor, "Refresh status").click();
   await tutor.getByText("Model installed · Ready").waitFor();
@@ -199,10 +208,11 @@ test("cached roadmap and custom topics supply actual context and restore isolate
   const tutor = panel(page);
   await tutor.getByText(/Read a relational table/).waitFor();
   assert.deepEqual(calls, noCalls);
+  assert.deepEqual(await promptGroup(tutor).getByRole("button").allTextContents(), quickPrompts);
   const before = await page.evaluate(key => localStorage.getItem(key), storageKey);
   for (const [id, index, prompt] of [
-    [roadmapId, 0, "Explain this topic briefly."], [roadmapId, 1, "Give a practical example."],
-    [customId, 0, "Explain common mistakes."],
+    [roadmapId, 0, quickPrompts[0]], [roadmapId, 1, quickPrompts[2]],
+    [customId, 0, quickPrompts[3]],
   ]) {
     const syllabus = record.syllabi[id];
     const topic = syllabus.topics[index];
@@ -211,11 +221,23 @@ test("cached roadmap and custom topics supply actual context and restore isolate
     await tutor.getByText(new RegExp(topic.title)).waitFor();
     assert.equal(await tutor.locator(".tutor-turn").count(), 0);
     const count = calls.chat.length;
+    await input(tutor).fill("Previous draft");
     await button(tutor, prompt).click();
+    assert.equal(await input(tutor).inputValue(), prompt);
+    assert.equal(await input(tutor).evaluate(node => node === document.activeElement), true);
+    assert.equal(await tutor.locator(".tutor-turn").count(), 0);
+    assert.equal(calls.chat.length, count);
+    const question = id === customId ? "List 2 budgeting mistakes in one short line each." : prompt;
+    if (question !== prompt) {
+      await input(tutor).fill(question);
+      await input(tutor).press("Enter");
+    } else {
+      await button(tutor, "Send").click();
+    }
     await tutor.getByText("Mock response for " + topic.title, { exact: true }).waitFor();
     assert.equal(calls.chat.length, count + 1);
     assert.deepEqual(calls.chat[count], {
-      mode: "course", question: prompt, history: [],
+      mode: "course", question, history: [],
       context: { course_id: id, course_origin: syllabus.course.origin, course_title: syllabus.course.title ?? "SQL",
         topic_id: topic.id, topic_title: topic.title, learning_objective: topic.learning_objective, takeaways: topic.takeaways },
     });
@@ -317,6 +339,37 @@ test("manual retry recovers from offline, missing, busy, timeout and malformed r
   assert.deepEqual(calls.chat[6].history, []);
 });
 
+test("contextual prompts stay disabled until the tutor is ready after cancellation", async t => {
+  const pending = defer();
+  const sent = defer();
+  const { page, calls } = await session(t, { initial: coursePath(roadmapId), ignoreAbort: true,
+    status: (route, n) => route.fulfill({ json: availability(n === 1 ? "busy" : "ready") }),
+    chat: async route => {
+      sent.resolve();
+      await pending.promise;
+      return route.fulfill({ json: answer() });
+    } });
+  t.after(() => pending.resolve());
+  const tutor = panel(page);
+  const prompts = promptGroup(tutor).getByRole("button");
+  await button(tutor, quickPrompts[1]).click();
+  assert.equal(await input(tutor).inputValue(), quickPrompts[1]);
+  assert.equal(calls.chat.length, 0);
+  await button(tutor, "Send").click();
+  await sent.promise;
+  assert.equal(await prompts.and(tutor.locator(":disabled")).count(), quickPrompts.length);
+  await button(tutor, "Stop waiting").click();
+  assert.equal(await prompts.and(tutor.locator(":disabled")).count(), quickPrompts.length);
+  await button(tutor, "Refresh status").click();
+  await tutor.getByText("Tutor busy").waitFor();
+  assert.equal(await prompts.and(tutor.locator(":disabled")).count(), quickPrompts.length);
+  pending.resolve();
+  await button(tutor, "Refresh status").click();
+  await tutor.getByText("Model installed · Ready").waitFor();
+  assert.equal(await prompts.and(tutor.locator(":enabled")).count(), quickPrompts.length);
+  assert.equal(calls.chat.length, 1);
+});
+
 test("lesson and page navigation abort pending waits and suppress late answers", async t => {
   const pending = [defer(), defer()];
   const sent = [defer(), defer()];
@@ -330,21 +383,24 @@ test("lesson and page navigation abort pending waits and suppress late answers",
     } });
   t.after(() => pending.forEach(item => item.resolve()));
   const tutor = panel(page);
-  await button(tutor, "Explain this topic briefly.").click();
+  await button(tutor, quickPrompts[0]).click();
+  await button(tutor, "Send").click();
   await sent[0].promise;
   await button(page, "Next Topic →").click();
   await tutor.getByText(/Select columns with intent/).waitFor();
   assert.equal(await tutor.getByRole("timer").count(), 0);
   await page.waitForFunction(() => window.tutorAborts.length === 1);
   pending[0].resolve();
-  await button(tutor, "Give a practical example.").click();
+  await button(tutor, quickPrompts[2]).click();
+  await button(tutor, "Send").click();
   await sent[1].promise;
   await button(page, "← Back to courses").click();
   await tutor.waitFor({ state: "detached" });
   await page.waitForFunction(() => window.tutorAborts.length === 2);
   pending[1].resolve();
   await navigate(page, coursePath(roadmapId, "02"));
-  await button(tutor, "Explain this topic briefly.").click();
+  await button(tutor, quickPrompts[0]).click();
+  await button(tutor, "Send").click();
   await tutor.getByText("Answer in the current topic").waitFor();
   assert.equal(await tutor.getByText("Discard old answer").count(), 0);
   assert.deepEqual(calls.chat[2].history, []);

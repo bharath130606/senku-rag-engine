@@ -131,14 +131,14 @@ class AnalysisExplanationTests(unittest.TestCase):
             records.append(entry)
         return records
 
-    def assert_generated(self, result, model):
+    def assert_generated(self, result, model, provider="Groq"):
         self.assertEqual(result["status"], "success")
         self.assertEqual(result["explanation_status"], "generated")
         self.assertEqual(
             result["grounded_explanation"],
             {
                 "skill": "Model Training",
-                "provider": f"Groq: {model}",
+                "provider": f"{provider}: {model}",
                 "evidence_count": len(EVIDENCE),
                 "explanation": valid_explanation(),
             },
@@ -221,7 +221,11 @@ class AnalysisExplanationTests(unittest.TestCase):
     def test_measures_retrieval_and_separate_generation_and_validation_attempts(self):
         malformed = valid_explanation()
         malformed["employer_expectations"][0]["evidence_ids"] = ["E99"]
-        self.generate.return_value = json.dumps(valid_explanation())
+        self.generate.side_effect = [
+            json.dumps(malformed),
+            TimeoutError("private provider detail"),
+            ConnectionError("private provider detail"),
+        ]
         self.retrieve.side_effect = grounded_explainer.retrieve_unique_job_evidence
 
         with (
@@ -231,7 +235,10 @@ class AnalysisExplanationTests(unittest.TestCase):
             patch.object(grounded_explainer, "register_vector"),
             patch.object(grounded_explainer.genai, "Client"),
             patch.dict(os.environ, {"GEMINI_API_KEY": "test"}),
-            patch.object(grounded_explainer, "_generate_with_gemini") as gemini,
+            patch.object(
+                grounded_explainer, "_generate_with_gemini",
+                return_value=json.dumps(valid_explanation()),
+            ) as gemini,
             self.assertLogs("senku.timing", level="INFO") as captured,
         ):
             transformer.return_value.get_embedding_dimension.return_value = 384
@@ -240,11 +247,10 @@ class AnalysisExplanationTests(unittest.TestCase):
             cursor.fetchall.return_value = [
                 (EVIDENCE[0]["job_link"], "AI_ML", "Associate", 0, "test evidence", 0.7),
             ]
-            gemini.side_effect = [json.dumps(malformed), TimeoutError("private provider detail")]
-            self.assert_generated(self.analyze(), grounded_explainer.GROQ_MODELS[0])
+            self.assert_generated(self.analyze(), "gemini-3.8-flash", "Google Gemini")
 
-        self.assertEqual(gemini.call_count, 2)
-        self.generate.assert_called_once()
+        gemini.assert_called_once()
+        self.assertEqual(self.generate.call_count, 3)
         self.assertEqual(gemini.call_args.args[-1], self.generate.call_args.args[-1])
         records = self.timing_records(captured)
         self.assertEqual(len({entry["request_id"] for entry in records}), 1)
@@ -252,11 +258,12 @@ class AnalysisExplanationTests(unittest.TestCase):
             [(entry["stage"], entry["status"], entry["attempt"]) for entry in records],
             [(stage, "completed", "-") for stage in DETERMINISTIC_STAGES + RETRIEVAL_STAGES]
             + [
-                ("gemini_generation", "completed", "1"),
+                ("groq_generation", "completed", "1"),
                 ("schema_evidence_validation", "failed", "1"),
-                ("gemini_generation", "failed", "2"),
-                ("groq_generation", "completed", "3"),
-                ("schema_evidence_validation", "completed", "3"),
+                ("groq_generation", "failed", "2"),
+                ("groq_generation", "failed", "3"),
+                ("gemini_generation", "completed", "4"),
+                ("schema_evidence_validation", "completed", "4"),
                 ("total_analysis", "completed", "-"),
             ],
         )
@@ -265,28 +272,25 @@ class AnalysisExplanationTests(unittest.TestCase):
             max(float(entry["duration_ms"]) for entry in records[:-1]),
         )
 
-    def test_groq_is_skipped_when_gemini_succeeds(self):
+    def test_gemini_is_skipped_when_groq_qwen_succeeds(self):
+        self.generate.return_value = json.dumps(valid_explanation())
         with (
             patch.object(grounded_explainer.genai, "Client"),
             patch.dict(os.environ, {"GEMINI_API_KEY": "test"}),
             patch.object(
                 grounded_explainer, "_generate_with_gemini",
                 return_value=json.dumps(valid_explanation()),
-            ),
+            ) as gemini,
             self.assertLogs("senku.timing", level="INFO") as captured,
         ):
             result = self.analyze()
 
-        self.assertEqual(result["status"], "success")
-        self.assertEqual(result["explanation_status"], "generated")
-        self.assertEqual(
-            result["grounded_explanation"]["provider"],
-            f"Google Gemini: {grounded_explainer.GEMINI_MODELS[0]}",
-        )
-        self.generate.assert_not_called()
+        self.assert_generated(result, "qwen/qwen3.8-27b")
+        self.generate.assert_called_once()
+        gemini.assert_not_called()
         outcomes = {entry["stage"]: entry["status"] for entry in self.timing_records(captured)}
-        self.assertEqual(outcomes["gemini_generation"], "completed")
-        self.assertEqual(outcomes["groq_generation"], "skipped")
+        self.assertEqual(outcomes["groq_generation"], "completed")
+        self.assertEqual(outcomes["gemini_generation"], "skipped")
 
     def test_failed_model_initialization_preserves_partial_response_without_logging_details(self):
         private_detail = "private connection or model detail"
