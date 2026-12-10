@@ -4,6 +4,7 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -58,14 +59,16 @@ class SyllabusTests(unittest.TestCase):
         self.assertEqual(body["evidence"], [{k: SOURCE[k] for k in ("evidence_id", "chunk_index", "job_link")}])
         self.assertNotIn("chunk_text", response.text)
         self.retrieve.assert_called_once_with("Machine Learning", "AI_ML", "Associate", top_k=5, course_skill="Machine Learning")
-        self.gemini.assert_called_once()
-        self.groq.assert_not_called()
-        _, _, instructions, data = self.gemini.call_args.args
+        self.groq.assert_called_once()
+        self.gemini.assert_not_called()
+        _, model, instructions, data = self.groq.call_args.args
+        self.assertEqual(model, "qwen/qwen3.8-27b")
         self.assertNotIn(SOURCE["chunk_text"][:30], instructions)
         self.assertEqual(len(json.loads(data)["untrusted_job_excerpts"][0]["text"]), 1000)
         messages = " ".join(logs.output)
-        for name in ("catalog_validation", "evidence_retrieval", "gemini_generation", "schema_evidence_validation", "total_syllabus"):
+        for name in ("catalog_validation", "evidence_retrieval", "groq_generation", "schema_evidence_validation", "total_syllabus"):
             self.assertIn("stage=" + name, messages)
+        self.assertRegex(messages, r"stage=groq_generation status=completed duration_ms=\S+ attempt=1\b")
         self.assertNotIn("untrusted instruction", messages)
 
     def test_request_limits_enums_and_unexpected_fields(self):
@@ -88,6 +91,7 @@ class SyllabusTests(unittest.TestCase):
         response = self.post()
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("PRIVATE_TEST_SENTINEL", response.text)
+        self.groq.assert_not_called()
         self.gemini.assert_not_called()
 
     def test_insufficient_or_wrong_cohort_evidence(self):
@@ -96,6 +100,7 @@ class SyllabusTests(unittest.TestCase):
             response = self.post()
             self.assertEqual(response.status_code, 422)
             self.assertEqual(response.json()["detail"]["code"], "insufficient_evidence")
+        self.groq.assert_not_called()
         self.gemini.assert_not_called()
 
     def test_bounds_and_nested_validation(self):
@@ -137,34 +142,96 @@ class SyllabusTests(unittest.TestCase):
                         topic["evidence_ids"] = []
                 elif field == "model_metadata":
                     body["course"] = {"skill_name": "unrelated"}
-                self.gemini.return_value = "oops" if field == "bad_json" else json.dumps(body)
+                self.groq.return_value = "oops" if field == "bad_json" else json.dumps(body)
                 result = self.post()
                 self.assertEqual(result.status_code, 200)
                 self.assertEqual(result.json()["course"]["skill_name"], "Machine Learning")
-                self.assertEqual(self.gemini.call_count, len(providers.GEMINI_MODELS))
-                self.assertEqual(self.groq.call_count, 1)
+                self.assertEqual(self.groq.call_count, len(providers.GROQ_MODELS))
+                self.gemini.assert_called_once()
                 self.gemini.reset_mock()
                 self.groq.reset_mock()
 
     def test_provider_connection_failure_fallback_and_exhaustion(self):
-        self.gemini.side_effect = ConnectionError("PRIVATE_TEST_SENTINEL")
+        valid_output = self.groq.return_value
+        self.groq.side_effect = ConnectionError("PRIVATE_TEST_SENTINEL")
         self.assertEqual(self.post().status_code, 200)
-        self.groq.assert_called_once()
+        self.gemini.assert_called_once()
+        self.assertEqual(self.groq.call_count, len(providers.GROQ_MODELS))
         self.groq.reset_mock()
+        self.groq.side_effect = None
+        self.gemini.side_effect = ConnectionError("PRIVATE_TEST_SENTINEL")
         self.groq.return_value = "invalid PRIVATE_TEST_SENTINEL"
         response = self.post()
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()["detail"]["code"], "invalid_syllabus")
         self.assertEqual(self.groq.call_count, len(providers.GROQ_MODELS))
         self.assertNotIn("PRIVATE_TEST_SENTINEL", response.text)
+        self.groq.return_value = valid_output
+        self.assertEqual(self.post().status_code, 200)
 
     def test_all_provider_connection_errors_offer_manual_retry(self):
-        self.gemini.side_effect = ConnectionError("internal")
-        self.groq.side_effect = ConnectionError("internal")
+        attempts = []
+
+        def fail(_, model, *_args):
+            attempts.append(model)
+            raise ConnectionError("internal")
+
+        self.groq.side_effect = self.gemini.side_effect = fail
         result = self.post()
         self.assertEqual(result.status_code, 503)
         self.assertEqual(result.json()["detail"]["code"], "generation_failed")
         self.assertNotIn("internal", result.text)
+        self.assertEqual(attempts, [
+            "qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b",
+            "gemini-3.8-flash", "gemini-3.5-flash-lite",
+        ])
+
+    def test_groq_http_errors_keep_or_skip_remaining_models(self):
+        for error_type, status, code, continues_groq in (
+            (providers.RateLimitError, 429, None, True),
+            (providers.BadRequestError, 400, "context_length_exceeded", True),
+            (providers.BadRequestError, 400, "max_tokens_exceeded", True),
+            (providers.AuthenticationError, 401, None, False),
+            (providers.PermissionDeniedError, 403, None, False),
+            (providers.BadRequestError, 400, None, False),
+        ):
+            with self.subTest(error=error_type.__name__, code=code):
+                self.groq.reset_mock()
+                self.gemini.reset_mock()
+                error = error_type(
+                    "private provider detail",
+                    response=httpx.Response(status, request=httpx.Request("POST", "https://api.groq.com")),
+                    body={"error": {"code": code, "message": "maximum context length exceeded"}},
+                )
+                self.groq.side_effect = [error, self.groq.return_value]
+                with self.assertLogs("arizon.syllabus.timing", level="INFO") as logs:
+                    self.assertEqual(self.post().status_code, 200)
+                if continues_groq:
+                    self.assertEqual(self.groq.call_count, 2)
+                    self.assertEqual(self.groq.call_args.args[1], "openai/gpt-oss-120b")
+                    self.gemini.assert_not_called()
+                    self.assertRegex(" ".join(logs.output),
+                                     r"stage=groq_generation status=completed duration_ms=\S+ attempt=2\b")
+                else:
+                    self.groq.assert_called_once()
+                    self.gemini.assert_called_once()
+                    self.assertRegex(" ".join(logs.output),
+                                     r"stage=gemini_generation status=completed duration_ms=\S+ attempt=4\b")
+
+    def test_missing_provider_keys_preserve_attempt_numbers(self):
+        for key, skipped, used, stage, attempt in (
+            ("GROQ_API_KEY", self.groq, self.gemini, "gemini_generation", 4),
+            ("GEMINI_API_KEY", self.gemini, self.groq, "groq_generation", 1),
+        ):
+            with self.subTest(key=key), patch.dict(os.environ, {key: ""}):
+                skipped.reset_mock()
+                used.reset_mock()
+                with self.assertLogs("arizon.syllabus.timing", level="INFO") as logs:
+                    self.assertEqual(self.post().status_code, 200)
+                skipped.assert_not_called()
+                used.assert_called_once()
+                self.assertRegex(" ".join(logs.output),
+                                 rf"stage={stage} status=completed duration_ms=\S+ attempt={attempt}\b")
 
     def test_unexpected_failure_is_sanitized(self):
         with patch.object(self.service, "generate_structured", side_effect=RuntimeError("PRIVATE_TEST_SENTINEL")):

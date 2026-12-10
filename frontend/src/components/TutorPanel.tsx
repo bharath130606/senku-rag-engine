@@ -11,10 +11,10 @@ import "../tutor.css";
 const CHAT_WAIT_MS = 190_000;
 const STATUS_WAIT_MS = 8_000;
 const quickPrompts = [
-  "Explain this topic briefly.",
-  "Give a practical example.",
-  "Explain common mistakes.",
-  "Help me understand this concept.",
+  "Define this topic in one sentence.",
+  "Explain this topic in one short paragraph.",
+  "Give one brief practical example in 3–4 lines.",
+  "List 3 common mistakes in one short line each.",
 ];
 const statusCopy: Record<StatusState, string> = {
   ready: "Model installed · Ready",
@@ -73,6 +73,7 @@ function TutorConversation({ context, identity }: { context?: TutorContext; iden
   const chat = useRef<AbortController | null>(null);
   const check = useRef<AbortController | null>(null);
   const transcript = useRef<HTMLOListElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const follow = useRef(true);
   const local = canUseLocalTutor();
   const pending = attempt?.kind === "pending";
@@ -217,12 +218,15 @@ function TutorConversation({ context, identity }: { context?: TutorContext; iden
     </div>
     {context && <div className="tutor-prompts" role="group" aria-label="Topic quick prompts">
       {quickPrompts.map(prompt => <button className="secondary" key={prompt} type="button"
-        disabled={!local || pending || awaitingAvailability} onClick={() => void submit(prompt)}>{prompt}</button>)}
+        disabled={!local || pending || awaitingAvailability} onClick={() => {
+          setDraft(prompt);
+          composer.current?.focus();
+        }}>{prompt}</button>)}
     </div>}
     <form className="tutor-form" onSubmit={e => { e.preventDefault(); void submit(draft); }}>
       <div className="composer-label"><label htmlFor={input}>Your question</label>
         <span aria-hidden="true" className={length > MAX_QUESTION ? "over-limit" : undefined}>{length.toLocaleString()} / {MAX_QUESTION.toLocaleString()}</span></div>
-      <textarea id={input} value={draft} rows={3} maxLength={MAX_QUESTION * 2} aria-describedby={help}
+      <textarea ref={composer} id={input} value={draft} rows={3} maxLength={MAX_QUESTION * 2} aria-describedby={help}
         placeholder={context ? "Ask about this topic…" : "Ask a study question…"} disabled={!local}
         onChange={e => setDraft(e.target.value)}
         onKeyDown={e => {

@@ -25,8 +25,8 @@ class CustomLearningTests(unittest.TestCase):
         self.content = curriculum()
         for topic in self.content["topics"]:
             del topic["evidence_ids"]
-        self.primary = stack.enter_context(patch.object(providers, "_generate_with_gemini", return_value=json.dumps(self.content)))
-        self.fallback = stack.enter_context(patch.object(providers, "_generate_with_groq", return_value=json.dumps(self.content)))
+        self.primary = stack.enter_context(patch.object(providers, "_generate_with_groq", return_value=json.dumps(self.content)))
+        self.fallback = stack.enter_context(patch.object(providers, "_generate_with_gemini", return_value=json.dumps(self.content)))
         self.connection = stack.enter_context(patch.object(video_discovery, "HTTPSConnection"))
 
     def post(self, **updates):
@@ -46,6 +46,8 @@ class CustomLearningTests(unittest.TestCase):
         self.assertNotIn("evidence_ids", response.text)
         self.assertNotIn("private goal", str(logs.output))
         self.primary.assert_called_once()
+        self.assertEqual(self.primary.call_args.args[1], "qwen/qwen3.8-27b")
+        self.assertIn("stage=groq_generation status=completed attempt=1", " ".join(logs.output))
         self.fallback.assert_not_called()
         self.connect.assert_not_called()
 
@@ -82,7 +84,9 @@ class CustomLearningTests(unittest.TestCase):
     def test_bounded_fallback_and_failure(self):
         self.primary.return_value = '{"course":"sentinel"}'
         self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(self.primary.call_count, len(providers.GROQ_MODELS))
         self.fallback.assert_called_once()
+        self.assertEqual(self.fallback.call_args.args[1], "gemini-3.8-flash")
         self.fallback.return_value = "sentinel"
         response = self.post()
         self.assertEqual(response.status_code, 502)

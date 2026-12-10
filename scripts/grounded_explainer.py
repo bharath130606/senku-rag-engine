@@ -1,11 +1,11 @@
-"""SENKU — cross-provider grounded explanation with Gemini -> Groq failover.
+"""SENKU — cross-provider grounded explanation with Groq -> Gemini failover.
 
 Provider order:
-  1. Google Gemini: gemini-3.8-flash
-  2. Google Gemini: gemini-3.5-flash-lite
-  3. Groq: openai/gpt-oss-120b
-  4. Groq: qwen/qwen3.8-27b
-  5. Groq: openai/gpt-oss-20b
+  1. Groq: qwen/qwen3.8-27b
+  2. Groq: openai/gpt-oss-120b
+  3. Groq: openai/gpt-oss-20b
+  4. Google Gemini: gemini-3.8-flash
+  5. Google Gemini: gemini-3.5-flash-lite
 
 Both providers receive the same system prompt and payload. Every response is
 parsed and passed through the same deterministic SENKU validator.
@@ -55,8 +55,8 @@ GEMINI_MODELS = [
     "gemini-3.5-flash-lite",
 ]
 GROQ_MODELS = [
-    "openai/gpt-oss-120b",
     "qwen/qwen3.8-27b",
+    "openai/gpt-oss-120b",
     "openai/gpt-oss-20b",
 ]
 
@@ -253,7 +253,11 @@ def _google_error_is_provider_wide(exc: GoogleAPIError) -> bool:
 
 
 def _groq_error_is_provider_wide(exc: Exception) -> bool:
-    return isinstance(exc, (AuthenticationError, PermissionDeniedError, BadRequestError))
+    if isinstance(exc, BadRequestError):
+        error = exc.body.get("error") if isinstance(exc.body, dict) else None
+        code = error.get("code") if isinstance(error, dict) else None
+        return code not in ("context_length_exceeded", "max_tokens_exceeded")
+    return isinstance(exc, (AuthenticationError, PermissionDeniedError))
 
 
 def _make_user_content(payload: dict) -> str:
@@ -338,8 +342,8 @@ def generate_structured(system_prompt: str, user_content: str, decode: Callable[
 
     # Attempt numbers use this fixed fallback order, including skipped slots.
     attempts = (
-        [("Google Gemini", m) for m in GEMINI_MODELS]
-        + [("Groq", m) for m in GROQ_MODELS]
+        [("Groq", m) for m in GROQ_MODELS]
+        + [("Google Gemini", m) for m in GEMINI_MODELS]
     )
 
     for attempt, (provider, model_name) in enumerate(attempts, start=1):
